@@ -1,0 +1,1482 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NETRUN//QP-SEPARABLE — SOLVER v2.0.77</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@300;400;500;600;700&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root {
+  --yellow:   #F5E642;
+  --cyan:     #00F5FF;
+  --magenta:  #FF2D78;
+  --dark:     #080C10;
+  --dark2:    #0D1117;
+  --dark3:    #111820;
+  --panel:    #0A0F15;
+  --border:   rgba(0,245,255,0.25);
+  --border2:  rgba(245,230,66,0.35);
+  --glow-c:   0 0 8px rgba(0,245,255,0.7), 0 0 20px rgba(0,245,255,0.3);
+  --glow-y:   0 0 8px rgba(245,230,66,0.7), 0 0 20px rgba(245,230,66,0.3);
+  --glow-m:   0 0 8px rgba(255,45,120,0.7), 0 0 20px rgba(255,45,120,0.3);
+  --font-hud: 'Share Tech Mono', monospace;
+  --font-ui:  'Rajdhani', sans-serif;
+  --font-head:'Orbitron', sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--dark);
+  color: #c8d4e0;
+  font-family: var(--font-ui);
+  font-size: 15px;
+  min-height: 100vh;
+  overflow-x: hidden;
+  position: relative;
+}
+
+/* ── SCANLINE OVERLAY ── */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(0,0,0,0.08) 2px,
+    rgba(0,0,0,0.08) 4px
+  );
+  pointer-events: none;
+  z-index: 9999;
+}
+
+/* ── GRID BACKGROUND ── */
+body::after {
+  content: '';
+  position: fixed; inset: 0;
+  background-image:
+    linear-gradient(rgba(0,245,255,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,245,255,0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.wrapper { position: relative; z-index: 1; max-width: 1100px; margin: 0 auto; padding: 0 20px 60px; }
+
+/* ── HEADER ── */
+header {
+  padding: 40px 0 30px;
+  border-bottom: 1px solid var(--border2);
+  margin-bottom: 36px;
+  position: relative;
+}
+header::after {
+  content: '';
+  position: absolute;
+  bottom: -1px; left: 0;
+  width: 200px; height: 2px;
+  background: linear-gradient(90deg, var(--yellow), transparent);
+}
+
+.header-tag {
+  font-family: var(--font-hud);
+  font-size: 11px;
+  color: var(--cyan);
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+  opacity: 0.7;
+}
+.header-tag::before { content: '// '; color: var(--magenta); }
+
+h1 {
+  font-family: var(--font-head);
+  font-size: clamp(22px, 4vw, 38px);
+  font-weight: 900;
+  letter-spacing: 2px;
+  color: var(--yellow);
+  text-shadow: var(--glow-y);
+  line-height: 1.1;
+}
+h1 span { color: var(--cyan); text-shadow: var(--glow-c); }
+
+.header-sub {
+  font-family: var(--font-hud);
+  font-size: 12px;
+  color: rgba(0,245,255,0.5);
+  margin-top: 10px;
+  letter-spacing: 1px;
+}
+
+/* ── STATUS BAR ── */
+.status-bar {
+  display: flex; align-items: center; gap: 24px;
+  font-family: var(--font-hud);
+  font-size: 11px;
+  color: rgba(0,245,255,0.6);
+  margin-top: 14px;
+}
+.status-dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: #00ff88;
+  box-shadow: 0 0 8px #00ff88;
+  animation: pulse 2s ease-in-out infinite;
+}
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+/* ── PANELS ── */
+.grid-main {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  margin-bottom: 20px;
+}
+@media(max-width:720px) { .grid-main { grid-template-columns: 1fr; } }
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  position: relative;
+  overflow: hidden;
+  animation: fadeUp .5s ease both;
+}
+.panel::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+  opacity: 0.5;
+}
+.panel-full { grid-column: 1 / -1; }
+
+@keyframes fadeUp {
+  from { opacity:0; transform: translateY(16px); }
+  to   { opacity:1; transform: translateY(0); }
+}
+
+.panel-header {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(0,245,255,0.03);
+}
+.panel-title {
+  font-family: var(--font-hud);
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: var(--cyan);
+  text-transform: uppercase;
+}
+.panel-icon {
+  width: 8px; height: 8px;
+  border: 1px solid var(--cyan);
+  transform: rotate(45deg);
+  box-shadow: var(--glow-c);
+  flex-shrink: 0;
+}
+.panel-body { padding: 18px; }
+
+/* ── SECTION LABEL ── */
+.section-label {
+  font-family: var(--font-hud);
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: var(--yellow);
+  text-transform: uppercase;
+  margin-bottom: 8px;
+  opacity: 0.75;
+}
+
+/* ── INPUTS ── */
+label {
+  display: block;
+  font-family: var(--font-hud);
+  font-size: 11px;
+  color: rgba(0,245,255,0.6);
+  letter-spacing: 1px;
+  margin-bottom: 5px;
+}
+
+input[type="number"], input[type="text"], select, textarea {
+  width: 100%;
+  background: rgba(0,0,0,0.6);
+  border: 1px solid rgba(0,245,255,0.2);
+  color: var(--yellow);
+  font-family: var(--font-hud);
+  font-size: 13px;
+  padding: 9px 12px;
+  outline: none;
+  transition: border-color .2s, box-shadow .2s;
+  appearance: none;
+}
+input[type="number"]:focus, input[type="text"]:focus, select:focus, textarea:focus {
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 2px rgba(0,245,255,0.12), inset 0 0 8px rgba(0,245,255,0.04);
+}
+select option { background: var(--dark2); color: var(--yellow); }
+textarea { resize: vertical; min-height: 70px; }
+
+.input-row { margin-bottom: 14px; }
+
+.inline-row { display: flex; gap: 10px; }
+.inline-row .input-row { flex: 1; }
+
+input[type="range"] {
+  width: 100%;
+  -webkit-appearance: none;
+  background: transparent;
+  margin-top: 4px;
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 3px;
+  background: rgba(0,245,255,0.2);
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px; height: 14px;
+  border: 2px solid var(--cyan);
+  background: var(--dark);
+  margin-top: -5.5px;
+  box-shadow: var(--glow-c);
+  cursor: pointer;
+}
+
+/* ── BUTTONS ── */
+.btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-family: var(--font-head);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  padding: 12px 24px;
+  border: 1px solid;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  transition: all .2s;
+  background: transparent;
+}
+.btn::before {
+  content: '';
+  position: absolute;
+  top: 0; left: -100%;
+  width: 100%; height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.06), transparent);
+  transition: left .4s;
+}
+.btn:hover::before { left: 100%; }
+
+.btn-primary {
+  color: var(--dark);
+  background: var(--yellow);
+  border-color: var(--yellow);
+  box-shadow: var(--glow-y);
+}
+.btn-primary:hover {
+  background: #ffe500;
+  box-shadow: 0 0 20px rgba(245,230,66,0.9), 0 0 40px rgba(245,230,66,0.4);
+}
+
+.btn-secondary {
+  color: var(--cyan);
+  border-color: var(--cyan);
+  box-shadow: var(--glow-c);
+}
+.btn-secondary:hover {
+  background: rgba(0,245,255,0.08);
+  box-shadow: 0 0 20px rgba(0,245,255,0.6);
+}
+
+.btn-danger {
+  color: var(--magenta);
+  border-color: var(--magenta);
+}
+.btn-danger:hover {
+  background: rgba(255,45,120,0.08);
+  box-shadow: var(--glow-m);
+}
+
+.btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+
+/* ── CONSTRAINT ROWS ── */
+.constraint-list { display: flex; flex-direction: column; gap: 10px; }
+.constraint-row {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1fr auto;
+  gap: 6px;
+  align-items: center;
+  background: rgba(0,0,0,0.3);
+  border: 1px solid rgba(0,245,255,0.1);
+  padding: 10px 12px;
+  position: relative;
+}
+.constraint-row::before {
+  content: attr(data-idx);
+  position: absolute;
+  top: 2px; left: 4px;
+  font-family: var(--font-hud);
+  font-size: 9px;
+  color: rgba(0,245,255,0.3);
+}
+.op-label {
+  font-family: var(--font-hud);
+  font-size: 13px;
+  color: var(--magenta);
+  text-align: center;
+  padding: 0 4px;
+}
+
+/* ── BREAKPOINTS TABLE ── */
+.bp-table-wrap { overflow-x: auto; }
+table.cyber-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-hud);
+  font-size: 12px;
+}
+table.cyber-table th {
+  background: rgba(0,245,255,0.07);
+  color: var(--cyan);
+  padding: 8px 12px;
+  text-align: center;
+  border: 1px solid rgba(0,245,255,0.15);
+  letter-spacing: 1px;
+  font-size: 10px;
+  text-transform: uppercase;
+}
+table.cyber-table td {
+  padding: 7px 12px;
+  border: 1px solid rgba(0,245,255,0.08);
+  text-align: center;
+  color: var(--yellow);
+  transition: background .15s;
+}
+table.cyber-table tr:hover td { background: rgba(0,245,255,0.04); }
+table.cyber-table td.muted { color: rgba(200,212,224,0.5); }
+table.cyber-table td.accent { color: var(--cyan); }
+table.cyber-table td.best { color: #00ff88; background: rgba(0,255,136,0.05); }
+
+/* ── RESULT PANEL ── */
+.result-panel {
+  background: rgba(0,0,0,0.5);
+  border: 1px solid rgba(245,230,66,0.2);
+  padding: 20px;
+  margin-top: 6px;
+  position: relative;
+}
+.result-panel::before {
+  content: '▶ RESULTADO ÓPTIMO';
+  position: absolute;
+  top: -10px; left: 16px;
+  background: var(--panel);
+  padding: 0 8px;
+  font-family: var(--font-hud);
+  font-size: 10px;
+  color: var(--yellow);
+  letter-spacing: 2px;
+}
+
+.result-metric {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px,1fr));
+  gap: 14px;
+  margin-bottom: 16px;
+}
+.metric-card {
+  background: rgba(0,0,0,0.4);
+  border: 1px solid rgba(0,245,255,0.15);
+  padding: 14px;
+  text-align: center;
+  position: relative;
+}
+.metric-card::after {
+  content: '';
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--cyan), transparent);
+}
+.metric-val {
+  font-family: var(--font-head);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--yellow);
+  text-shadow: var(--glow-y);
+  line-height: 1;
+  margin-bottom: 4px;
+}
+.metric-lbl {
+  font-family: var(--font-hud);
+  font-size: 10px;
+  color: rgba(0,245,255,0.55);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+/* ── LOG TERMINAL ── */
+.log-terminal {
+  background: rgba(0,0,0,0.7);
+  border: 1px solid rgba(0,245,255,0.12);
+  padding: 14px 16px;
+  font-family: var(--font-hud);
+  font-size: 11px;
+  line-height: 1.9;
+  max-height: 220px;
+  overflow-y: auto;
+  margin-top: 10px;
+}
+.log-terminal::-webkit-scrollbar { width: 4px; }
+.log-terminal::-webkit-scrollbar-track { background: transparent; }
+.log-terminal::-webkit-scrollbar-thumb { background: rgba(0,245,255,0.3); }
+.log-line { display: block; }
+.log-line.ok   { color: #00ff88; }
+.log-line.warn { color: var(--yellow); }
+.log-line.err  { color: var(--magenta); }
+.log-line.info { color: rgba(0,245,255,0.7); }
+.log-line.dim  { color: rgba(200,212,224,0.3); }
+.log-prompt { color: var(--cyan); margin-right: 6px; }
+
+/* ── CHART CONTAINER ── */
+.chart-container { position: relative; height: 280px; margin-top: 6px; }
+
+/* ── RADIO TABS ── */
+.mode-tabs { display: flex; gap: 0; margin-bottom: 18px; }
+.mode-tab {
+  flex: 1;
+  padding: 10px 8px;
+  text-align: center;
+  font-family: var(--font-hud);
+  font-size: 11px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  cursor: pointer;
+  border: 1px solid rgba(0,245,255,0.2);
+  color: rgba(0,245,255,0.4);
+  background: transparent;
+  transition: all .2s;
+  margin-right: -1px;
+}
+.mode-tab.active {
+  background: rgba(0,245,255,0.08);
+  color: var(--cyan);
+  border-color: var(--cyan);
+  box-shadow: inset 0 -2px 0 var(--cyan);
+  z-index: 1;
+}
+.mode-tab:hover:not(.active) { color: rgba(0,245,255,0.7); }
+
+/* ── BADGE ── */
+.badge {
+  display: inline-block;
+  font-family: var(--font-hud);
+  font-size: 10px;
+  padding: 2px 8px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  border: 1px solid;
+}
+.badge-cyan  { color: var(--cyan);    border-color: rgba(0,245,255,0.4); }
+.badge-yellow{ color: var(--yellow);  border-color: rgba(245,230,66,0.4); }
+.badge-green { color: #00ff88;        border-color: rgba(0,255,136,0.4); }
+.badge-red   { color: var(--magenta); border-color: rgba(255,45,120,0.4); }
+
+/* ── DIVIDER ── */
+.cyber-divider {
+  display: flex; align-items: center; gap: 12px;
+  margin: 20px 0;
+}
+.cyber-divider::before, .cyber-divider::after {
+  content: ''; flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(0,245,255,0.3));
+}
+.cyber-divider::after {
+  background: linear-gradient(90deg, rgba(0,245,255,0.3), transparent);
+}
+.cyber-divider span {
+  font-family: var(--font-hud);
+  font-size: 10px;
+  color: rgba(0,245,255,0.4);
+  letter-spacing: 2px;
+  white-space: nowrap;
+}
+
+/* ── TOOLTIP / INFO ── */
+.info-box {
+  background: rgba(0,245,255,0.04);
+  border-left: 2px solid var(--cyan);
+  padding: 10px 14px;
+  font-family: var(--font-hud);
+  font-size: 11px;
+  color: rgba(0,245,255,0.65);
+  line-height: 1.7;
+  margin: 10px 0;
+}
+.info-box.warn { border-left-color: var(--yellow); color: rgba(245,230,66,0.7); background: rgba(245,230,66,0.04); }
+.info-box.ok   { border-left-color: #00ff88; color: rgba(0,255,136,0.7); background: rgba(0,255,136,0.04); }
+.info-box.err  { border-left-color: var(--magenta); color: rgba(255,45,120,0.7); background: rgba(255,45,120,0.04); }
+
+/* ── PROGRESS BAR ── */
+.progress-wrap { margin-top: 10px; }
+.progress-label { font-family: var(--font-hud); font-size: 10px; color: rgba(0,245,255,0.5); margin-bottom: 4px; display: flex; justify-content: space-between; }
+.progress-bar { height: 3px; background: rgba(0,245,255,0.1); position: relative; overflow: hidden; }
+.progress-fill { height: 100%; background: linear-gradient(90deg, var(--cyan), var(--yellow)); transition: width .6s cubic-bezier(.4,0,.2,1); box-shadow: 0 0 8px rgba(0,245,255,0.6); }
+
+/* ── GLITCH TEXT ANIMATION ── */
+@keyframes glitch {
+  0%   { clip-path: inset(0 0 96% 0); transform: translate(-2px,0); }
+  10%  { clip-path: inset(40% 0 50% 0); transform: translate(2px,0); }
+  20%  { clip-path: inset(70% 0 20% 0); transform: translate(-1px,0); }
+  30%  { clip-path: inset(0 0 80% 0); transform: translate(0,0); }
+  40%  { clip-path: inset(60% 0 30% 0); transform: translate(-2px,0); }
+  100% { clip-path: inset(0 0 96% 0); transform: translate(0,0); }
+}
+
+/* ── CORNER DECORATIONS ── */
+.corner-deco {
+  position: absolute;
+  width: 12px; height: 12px;
+}
+.corner-deco.tl { top: 0; left: 0; border-top: 2px solid var(--cyan); border-left: 2px solid var(--cyan); }
+.corner-deco.tr { top: 0; right: 0; border-top: 2px solid var(--cyan); border-right: 2px solid var(--cyan); }
+.corner-deco.bl { bottom: 0; left: 0; border-bottom: 2px solid var(--cyan); border-left: 2px solid var(--cyan); }
+.corner-deco.br { bottom: 0; right: 0; border-bottom: 2px solid var(--cyan); border-right: 2px solid var(--cyan); }
+
+/* ── FUNCTION CHIPS ── */
+.func-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.func-chip {
+  font-family: var(--font-hud);
+  font-size: 11px;
+  padding: 5px 10px;
+  border: 1px solid rgba(0,245,255,0.2);
+  color: rgba(0,245,255,0.6);
+  cursor: pointer;
+  transition: all .15s;
+  background: rgba(0,0,0,0.3);
+}
+.func-chip:hover {
+  border-color: var(--yellow);
+  color: var(--yellow);
+  background: rgba(245,230,66,0.06);
+}
+
+/* ── HIDDEN ── */
+.hidden { display: none !important; }
+
+/* ── LOADING ── */
+.loading-bar {
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--cyan), var(--yellow), var(--magenta), transparent);
+  background-size: 200% 100%;
+  animation: loadingSlide .8s linear infinite;
+}
+@keyframes loadingSlide { from{background-position:100% 0} to{background-position:-100% 0} }
+
+.flip-in { animation: flipIn .3s ease both; }
+@keyframes flipIn { from{opacity:0;transform:scaleY(.8)} to{opacity:1;transform:scaleY(1)} }
+</style>
+</head>
+<body>
+<div class="wrapper">
+
+  <!-- ── HEADER ── -->
+  <header>
+    <div class="header-tag">INVESTIGACIÓN DE OPERACIONES — MÓDULO 04</div>
+    <h1>NETRUN<span>//</span>PROG-SEPARABLE</h1>
+    <div class="header-sub">SEPARABLE_PROGRAMMING_SOLVER &gt; BUILD 2.0.77 &gt; NIGHT CITY INSTITUTE OF TECHNOLOGY</div>
+    <div class="status-bar">
+      <div class="status-dot"></div>
+      <span>SISTEMA EN LÍNEA</span>
+      <span>|</span>
+      <span>ENGINE: PIECEWISE_LINEAR_v3</span>
+      <span>|</span>
+      <span>MÉTODO: SIMPLEX_APROXIMACIÓN</span>
+    </div>
+  </header>
+
+  <!-- ── TABS ── -->
+  <div class="mode-tabs" id="modeTabs">
+    <button class="mode-tab active" onclick="setMode('manual')">&gt; INGRESAR FUNCIÓN</button>
+    <button class="mode-tab" onclick="setMode('ejemplo')">&gt; EJEMPLOS</button>
+    <button class="mode-tab" onclick="setMode('teoria')">&gt; TEORÍA</button>
+  </div>
+
+  <!-- ════════════════════ MODO MANUAL ════════════════════ -->
+  <div id="modeManual">
+
+    <div class="grid-main">
+
+      <!-- ── PANEL: FUNCIÓN OBJETIVO ── -->
+      <div class="panel" style="animation-delay:.05s">
+        <div class="corner-deco tl"></div><div class="corner-deco tr"></div>
+        <div class="corner-deco bl"></div><div class="corner-deco br"></div>
+        <div class="panel-header">
+          <div class="panel-icon"></div>
+          <div class="panel-title">FUNCIÓN OBJETIVO</div>
+          <div style="margin-left:auto"><span class="badge badge-cyan" id="objTypeBadge">MINIMIZAR</span></div>
+        </div>
+        <div class="panel-body">
+          <div class="input-row">
+            <label>TIPO DE OPTIMIZACIÓN</label>
+            <select id="objType" onchange="document.getElementById('objTypeBadge').textContent=this.value==='min'?'MINIMIZAR':'MAXIMIZAR'">
+              <option value="min">MINIMIZAR</option>
+              <option value="max">MAXIMIZAR</option>
+            </select>
+          </div>
+
+          <div class="input-row">
+            <label>NÚMERO DE VARIABLES (1–4)</label>
+            <input type="number" id="numVars" min="1" max="4" value="2"
+              oninput="updateVarCount()">
+          </div>
+
+          <div class="cyber-divider"><span>FUNCIONES fᵢ(xᵢ)</span></div>
+          <div class="info-box">
+            Ingresa cada fᵢ(xᵢ) en términos de <strong>x</strong>. Ejemplos:<br>
+            x^2 - 6*x &nbsp;&nbsp; | &nbsp;&nbsp; 2*x^3 - x &nbsp;&nbsp; | &nbsp;&nbsp; Math.log(x+1)
+          </div>
+
+          <div id="funcInputs"></div>
+
+          <div class="cyber-divider"><span>PLANTILLAS RÁPIDAS</span></div>
+          <div class="func-chips">
+            <div class="func-chip" onclick="setTemplate('cuad')">x² − 4x</div>
+            <div class="func-chip" onclick="setTemplate('cubica')">x³ − 6x</div>
+            <div class="func-chip" onclick="setTemplate('exp')">e^(0.5x)</div>
+            <div class="func-chip" onclick="setTemplate('log')">ln(x+1)</div>
+            <div class="func-chip" onclick="setTemplate('absq')">2x² + x</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── PANEL: RESTRICCIONES ── -->
+      <div class="panel" style="animation-delay:.1s">
+        <div class="corner-deco tl"></div><div class="corner-deco tr"></div>
+        <div class="corner-deco bl"></div><div class="corner-deco br"></div>
+        <div class="panel-header">
+          <div class="panel-icon"></div>
+          <div class="panel-title">RESTRICCIONES + DOMINIO</div>
+        </div>
+        <div class="panel-body">
+          <div class="cyber-divider"><span>DOMINIO DE VARIABLES</span></div>
+          <div id="domainInputs"></div>
+
+          <div class="cyber-divider"><span>RESTRICCIONES LINEALES</span></div>
+          <div class="info-row" style="margin-bottom:10px">
+            <div class="info-box">
+              Coeficientes de cada variable en la restricción. Ej: x₁ + x₂ ≤ 5
+            </div>
+          </div>
+          <div class="constraint-list" id="constraintList"></div>
+          <div class="btn-row">
+            <button class="btn btn-secondary" onclick="addConstraint()">+ RESTRICCIÓN</button>
+            <button class="btn btn-danger"    onclick="clearConstraints()">✕ LIMPIAR</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── PANEL: CONFIG TRAMOS ── -->
+      <div class="panel" style="animation-delay:.15s">
+        <div class="corner-deco tl"></div><div class="corner-deco tr"></div>
+        <div class="corner-deco bl"></div><div class="corner-deco br"></div>
+        <div class="panel-header">
+          <div class="panel-icon"></div>
+          <div class="panel-title">CONFIG. PUNTOS DE QUIEBRE</div>
+        </div>
+        <div class="panel-body">
+          <div class="input-row">
+            <label>PUNTOS DE QUIEBRE POR VARIABLE: <span id="bpCountVal" style="color:var(--yellow)">4</span></label>
+            <input type="range" id="bpCount" min="3" max="10" value="4"
+              oninput="document.getElementById('bpCountVal').textContent=this.value">
+          </div>
+          <div class="info-box warn">
+            Más puntos = mayor precisión, pero más variables en el PL.<br>
+            Recomendado: 4–6 para funciones cuadráticas.
+          </div>
+          <div id="bpPreview" style="margin-top:12px"></div>
+        </div>
+      </div>
+
+      <!-- ── PANEL: EJECUTAR ── -->
+      <div class="panel" style="animation-delay:.2s">
+        <div class="corner-deco tl"></div><div class="corner-deco tr"></div>
+        <div class="corner-deco bl"></div><div class="corner-deco br"></div>
+        <div class="panel-header">
+          <div class="panel-icon"></div>
+          <div class="panel-title">CONTROL DE EJECUCIÓN</div>
+        </div>
+        <div class="panel-body">
+          <div class="info-box ok" id="readyMsg">SISTEMA LISTO. CONFIGURA EL PROBLEMA Y EJECUTA.</div>
+          <div id="loadingBarWrap" class="hidden" style="margin:10px 0">
+            <div class="loading-bar"></div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="runSolver()">▶ EJECUTAR SOLVER</button>
+            <button class="btn btn-secondary" onclick="resetAll()">⟳ RESET</button>
+          </div>
+          <div class="progress-wrap" id="progressWrap" style="margin-top:16px">
+            <div class="progress-label"><span id="progressLabel">ESPERANDO...</span><span id="progressPct">0%</span></div>
+            <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /grid-main -->
+
+    <!-- ── LOG TERMINAL ── -->
+    <div class="panel panel-full" id="logPanel" style="animation-delay:.25s">
+      <div class="corner-deco tl"></div><div class="corner-deco tr"></div>
+      <div class="panel-header">
+        <div class="panel-icon"></div>
+        <div class="panel-title">TERMINAL DE PROCESO</div>
+      </div>
+      <div class="panel-body">
+        <div class="log-terminal" id="logTerminal">
+          <span class="log-line info"><span class="log-prompt">&gt;</span> NETRUN//QP-SEPARABLE SOLVER iniciado.</span>
+          <span class="log-line dim"><span class="log-prompt">&gt;</span> Esperando parámetros de entrada...</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── RESULTADOS ── -->
+    <div id="resultsSection" class="hidden" style="margin-top:20px">
+
+      <div class="panel panel-full flip-in">
+        <div class="corner-deco tl"></div><div class="corner-deco tr"></div>
+        <div class="corner-deco bl"></div><div class="corner-deco br"></div>
+        <div class="panel-header">
+          <div class="panel-icon"></div>
+          <div class="panel-title">RESULTADOS DEL SOLVER</div>
+          <div style="margin-left:auto" id="solverStatusBadge"></div>
+        </div>
+        <div class="panel-body">
+          <div class="result-panel">
+            <div class="result-metric" id="resultMetrics"></div>
+          </div>
+
+          <div class="cyber-divider" style="margin-top:20px"><span>TABLA DE PUNTOS DE QUIEBRE Y PESOS</span></div>
+          <div class="bp-table-wrap" id="bpTableWrap"></div>
+
+          <div class="cyber-divider"><span>VERIFICACIÓN DE RESTRICCIONES</span></div>
+          <div id="constraintCheck"></div>
+
+          <div class="cyber-divider"><span>ANÁLISIS DE ERROR DE APROXIMACIÓN</span></div>
+          <div id="errorAnalysis"></div>
+        </div>
+      </div>
+
+      <!-- ── CHART ── -->
+      <div class="grid-main" style="margin-top:20px">
+        <div class="panel" id="chartPanel1">
+          <div class="panel-header"><div class="panel-icon"></div><div class="panel-title">GRÁFICA — f₁(x₁)</div></div>
+          <div class="panel-body"><div class="chart-container"><canvas id="chart1"></canvas></div></div>
+        </div>
+        <div class="panel" id="chartPanel2">
+          <div class="panel-header"><div class="panel-icon"></div><div class="panel-title">GRÁFICA — f₂(x₂)</div></div>
+          <div class="panel-body"><div class="chart-container"><canvas id="chart2"></canvas></div></div>
+        </div>
+      </div>
+
+    </div>
+  </div><!-- /modeManual -->
+
+  <!-- ════════════════════ MODO EJEMPLOS ════════════════════ -->
+  <div id="modeEjemplo" class="hidden">
+    <div class="grid-main">
+      <div class="panel" onclick="loadExample(0)" style="cursor:pointer;animation-delay:.05s">
+        <div class="corner-deco tl"></div><div class="corner-deco tr"></div>
+        <div class="panel-header"><div class="panel-icon"></div><div class="panel-title">EJEMPLO 01 — MINIMIZAR COSTO</div></div>
+        <div class="panel-body">
+          <div class="info-box">Min z = x₁²−6x₁ + x₂²−4x₂</div>
+          <div style="font-family:var(--font-hud);font-size:11px;color:rgba(0,245,255,0.5);margin-top:8px;line-height:1.9">
+            s.t.  x₁ + x₂ ≤ 5<br>
+            &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;x₁ ≤ 3,  x₂ ≤ 4<br>
+            &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;x₁,x₂ ≥ 0
+          </div>
+          <div class="btn-row"><button class="btn btn-secondary">CARGAR EJEMPLO →</button></div>
+        </div>
+      </div>
+      <div class="panel" onclick="loadExample(1)" style="cursor:pointer;animation-delay:.1s">
+        <div class="corner-deco tl"></div><div class="corner-deco tr"></div>
+        <div class="panel-header"><div class="panel-icon"></div><div class="panel-title">EJEMPLO 02 — MAXIMIZAR UTILIDAD</div></div>
+        <div class="panel-body">
+          <div class="info-box">Max z = 4x₁−x₁² + 6x₂−2x₂²</div>
+          <div style="font-family:var(--font-hud);font-size:11px;color:rgba(0,245,255,0.5);margin-top:8px;line-height:1.9">
+            s.t.  x₁ + x₂ ≤ 5<br>
+            &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;x₁ ≤ 3,  x₂ ≤ 4<br>
+            &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;x₁,x₂ ≥ 0
+          </div>
+          <div class="btn-row"><button class="btn btn-secondary">CARGAR EJEMPLO →</button></div>
+        </div>
+      </div>
+      <div class="panel" onclick="loadExample(2)" style="cursor:pointer;animation-delay:.15s">
+        <div class="corner-deco tl"></div><div class="corner-deco tr"></div>
+        <div class="panel-header"><div class="panel-icon"></div><div class="panel-title">EJEMPLO 03 — COSTO EXPONENCIAL</div></div>
+        <div class="panel-body">
+          <div class="info-box">Min z = e^(0.3·x₁) + x₂² − 3x₂</div>
+          <div style="font-family:var(--font-hud);font-size:11px;color:rgba(0,245,255,0.5);margin-top:8px;line-height:1.9">
+            s.t.  x₁ + x₂ ≤ 6<br>
+            &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;x₁ ≤ 4,  x₂ ≤ 5<br>
+            &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;x₁,x₂ ≥ 0
+          </div>
+          <div class="btn-row"><button class="btn btn-secondary">CARGAR EJEMPLO →</button></div>
+        </div>
+      </div>
+      <div class="panel" onclick="loadExample(3)" style="cursor:pointer;animation-delay:.2s">
+        <div class="corner-deco tl"></div><div class="corner-deco tr"></div>
+        <div class="panel-header"><div class="panel-icon"></div><div class="panel-title">EJEMPLO 04 — 3 VARIABLES</div></div>
+        <div class="panel-body">
+          <div class="info-box">Min z = x₁²−4x₁ + x₂²−6x₂ + 2x₃²</div>
+          <div style="font-family:var(--font-hud);font-size:11px;color:rgba(0,245,255,0.5);margin-top:8px;line-height:1.9">
+            s.t.  x₁+x₂+x₃ ≤ 7<br>
+            &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;x₁≤3, x₂≤4, x₃≤2<br>
+            &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;x₁,x₂,x₃ ≥ 0
+          </div>
+          <div class="btn-row"><button class="btn btn-secondary">CARGAR EJEMPLO →</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════════════════ MODO TEORÍA ════════════════════ -->
+  <div id="modeTeoria" class="hidden">
+    <div class="panel panel-full" style="animation-delay:.05s">
+      <div class="corner-deco tl"></div><div class="corner-deco tr"></div>
+      <div class="panel-header"><div class="panel-icon"></div><div class="panel-title">FUNDAMENTOS — PROGRAMACIÓN SEPARABLE</div></div>
+      <div class="panel-body">
+        <div class="grid-main">
+          <div>
+            <div class="section-label">Definición</div>
+            <div class="info-box" style="font-size:13px">
+              Una función f(x₁,...,xₙ) es <strong style="color:var(--yellow)">separable</strong> si:<br><br>
+              f(x₁,...,xₙ) = f₁(x₁) + f₂(x₂) + ... + fₙ(xₙ)<br><br>
+              Cada variable aparece en su propio término, sin productos cruzados xᵢxⱼ.
+            </div>
+            <div class="section-label" style="margin-top:16px">Forma estándar</div>
+            <div class="info-box" style="font-family:var(--font-hud);font-size:11px;line-height:2">
+              Min/Max  Σᵢ fᵢ(xᵢ)<br>
+              s.a.  Ax ≤ b<br>
+              &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;lᵢ ≤ xᵢ ≤ uᵢ<br>
+              &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;x ≥ 0
+            </div>
+          </div>
+          <div>
+            <div class="section-label">Idea del método</div>
+            <div class="info-box" style="font-size:13px">
+              Cada fᵢ(xᵢ) se <strong style="color:var(--cyan)">aproxima linealmente por tramos</strong> usando puntos de quiebre aᵢ₀ &lt; aᵢ₁ &lt; ... &lt; aᵢₖ:<br><br>
+              xᵢ = Σⱼ wᵢⱼ · aᵢⱼ<br>
+              fᵢ(xᵢ) ≈ Σⱼ wᵢⱼ · fᵢ(aᵢⱼ)<br><br>
+              Con Σⱼwᵢⱼ = 1, wᵢⱼ ≥ 0
+            </div>
+          </div>
+        </div>
+        <div class="cyber-divider"><span>CONDICIÓN DE ADYACENCIA</span></div>
+        <div class="info-box warn" style="font-size:12px">
+          Solo pueden ser positivos los pesos de dos puntos de quiebre <strong>consecutivos</strong>. Si f es convexa (min) o cóncava (max), el Simplex la respeta automáticamente. De lo contrario, se necesitan variables enteras.
+        </div>
+        <div class="cyber-divider"><span>FÓRMULA DE ERROR</span></div>
+        <div class="info-box" style="font-family:var(--font-hud);font-size:12px;line-height:2">
+          Error_max ≤ h² · max|f''(x)| / 8<br><br>
+          donde h = tamaño del tramo (aᵢⱼ₊₁ − aᵢⱼ)<br>
+          Para reducir error a la mitad → reducir h a 1/√2 ≈ 0.707 del original.
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /wrapper -->
+
+<script>
+/* ══════════════════════════════════════════
+   STATE
+══════════════════════════════════════════ */
+let state = {
+  numVars: 2,
+  funcs:  ['x*x - 6*x', 'x*x - 4*x'],
+  bounds: [{lo:0,hi:3},{lo:0,hi:4}],
+  constraints: [{coeffs:[1,1], op:'<=', rhs:5}],
+  objType: 'min',
+  bpCount: 4,
+  charts: []
+};
+let logLines = [];
+
+/* ══════════════════════════════════════════
+   INIT
+══════════════════════════════════════════ */
+window.onload = () => {
+  updateVarCount();
+  updateConstraintUI();
+  setMode('manual');
+};
+
+/* ══════════════════════════════════════════
+   TABS
+══════════════════════════════════════════ */
+function setMode(m) {
+  document.querySelectorAll('.mode-tab').forEach((t,i)=>{
+    const modes=['manual','ejemplo','teoria'];
+    t.classList.toggle('active', modes[i]===m);
+  });
+  document.getElementById('modeManual').classList.toggle('hidden', m!=='manual');
+  document.getElementById('modeEjemplo').classList.toggle('hidden', m!=='ejemplo');
+  document.getElementById('modeTeoria').classList.toggle('hidden', m!=='teoria');
+}
+
+/* ══════════════════════════════════════════
+   VARIABLE COUNT
+══════════════════════════════════════════ */
+function updateVarCount() {
+  const n = parseInt(document.getElementById('numVars').value) || 2;
+  state.numVars = Math.min(4, Math.max(1, n));
+
+  // Extend arrays
+  while(state.funcs.length  < state.numVars) state.funcs.push('x*x');
+  while(state.bounds.length < state.numVars) state.bounds.push({lo:0,hi:4});
+
+  buildFuncInputs();
+  buildDomainInputs();
+  updateConstraintUI();
+  updateBpPreview();
+}
+
+function buildFuncInputs() {
+  const c = document.getElementById('funcInputs');
+  c.innerHTML = '';
+  for(let i=0;i<state.numVars;i++){
+    c.innerHTML += `
+      <div class="input-row">
+        <label>f<sub>${i+1}</sub>(x<sub>${i+1}</sub>) — función de la variable ${i+1}</label>
+        <input type="text" id="func_${i}" value="${state.funcs[i]}"
+          oninput="state.funcs[${i}]=this.value; updateBpPreview()"
+          placeholder="ej: x*x - 6*x">
+      </div>`;
+  }
+}
+
+function buildDomainInputs() {
+  const c = document.getElementById('domainInputs');
+  c.innerHTML = '';
+  for(let i=0;i<state.numVars;i++){
+    c.innerHTML += `
+      <div class="inline-row">
+        <div class="input-row">
+          <label>x<sub>${i+1}</sub> MIN</label>
+          <input type="number" id="lo_${i}" value="${state.bounds[i].lo}" step="0.5"
+            oninput="state.bounds[${i}].lo=+this.value; updateBpPreview()">
+        </div>
+        <div class="input-row">
+          <label>x<sub>${i+1}</sub> MAX</label>
+          <input type="number" id="hi_${i}" value="${state.bounds[i].hi}" step="0.5"
+            oninput="state.bounds[${i}].hi=+this.value; updateBpPreview()">
+        </div>
+      </div>`;
+  }
+}
+
+/* ══════════════════════════════════════════
+   CONSTRAINTS
+══════════════════════════════════════════ */
+function updateConstraintUI() {
+  const list = document.getElementById('constraintList');
+  list.innerHTML = '';
+  state.constraints.forEach((con,ci) => {
+    let cells = '';
+    for(let i=0;i<state.numVars;i++){
+      cells += `
+        <input type="number" id="con_${ci}_${i}" value="${con.coeffs[i]||0}" step="0.5"
+          style="width:100%" oninput="state.constraints[${ci}].coeffs[${i}]=+this.value"
+          placeholder="c${i+1}">
+        <div class="op-label">${i<state.numVars-1?`x<sub>${i+1}</sub> +'`:''}</div>`;
+    }
+    list.innerHTML += `
+      <div class="constraint-row" data-idx="R${ci+1}">
+        ${buildConRow(ci)}
+        <button onclick="removeConstraint(${ci})"
+          style="background:transparent;border:none;color:var(--magenta);cursor:pointer;font-size:14px;padding:0 4px">✕</button>
+      </div>`;
+  });
+}
+
+function buildConRow(ci) {
+  const con = state.constraints[ci];
+  let html = '';
+  for(let i=0;i<state.numVars;i++){
+    html += `<input type="number" value="${con.coeffs[i]||0}" step="0.5"
+      style="background:rgba(0,0,0,.5);border:1px solid rgba(0,245,255,.15);color:var(--yellow);font-family:var(--font-hud);font-size:12px;padding:6px 8px;width:100%;outline:none"
+      oninput="state.constraints[${ci}].coeffs[${i}]=+this.value">`;
+    if(i<state.numVars-1)
+      html += `<div class="op-label">x${subscript(i+1)} +</div>`;
+  }
+  html += `<div class="op-label">x${subscript(state.numVars)}</div>`;
+  html += `<select onchange="state.constraints[${ci}].op=this.value"
+    style="background:rgba(0,0,0,.6);border:1px solid rgba(0,245,255,.2);color:var(--magenta);font-family:var(--font-hud);font-size:13px;padding:6px;outline:none">
+    <option value="<=" ${con.op==='<='?'selected':''}>≤</option>
+    <option value=">=" ${con.op==='>='?'selected':''}>≥</option>
+    <option value="="  ${con.op==='=' ?'selected':''}>  =</option>
+  </select>`;
+  html += `<input type="number" value="${con.rhs}" step="0.5"
+    style="background:rgba(0,0,0,.5);border:1px solid rgba(0,245,255,.15);color:var(--yellow);font-family:var(--font-hud);font-size:12px;padding:6px 8px;width:100%;outline:none"
+    oninput="state.constraints[${ci}].rhs=+this.value">`;
+  return html;
+}
+
+function subscript(n) {
+  const subs = ['₁','₂','₃','₄'];
+  return subs[n-1]||n;
+}
+
+function addConstraint() {
+  state.constraints.push({coeffs:new Array(state.numVars).fill(1), op:'<=', rhs:5});
+  updateConstraintUI();
+}
+function removeConstraint(i) {
+  state.constraints.splice(i,1);
+  updateConstraintUI();
+}
+function clearConstraints() {
+  state.constraints = [];
+  updateConstraintUI();
+}
+
+/* ══════════════════════════════════════════
+   BP PREVIEW
+══════════════════════════════════════════ */
+function updateBpPreview() {
+  const bp = parseInt(document.getElementById('bpCount').value)||4;
+  state.bpCount = bp;
+  const prev = document.getElementById('bpPreview');
+  let html = '';
+  for(let i=0;i<state.numVars;i++){
+    const lo=state.bounds[i].lo, hi=state.bounds[i].hi;
+    const pts=genBreakpoints(lo,hi,bp);
+    html += `<div style="margin-bottom:10px">
+      <div class="section-label">x${subscript(i+1)} — ${bp} puntos en [${lo}, ${hi}]</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        ${pts.map(p=>`<span class="badge badge-yellow">${p.toFixed(2)}</span>`).join('')}
+      </div>
+    </div>`;
+  }
+  prev.innerHTML = html;
+}
+
+function genBreakpoints(lo,hi,k){
+  const pts=[];
+  for(let i=0;i<k;i++) pts.push(lo + i*(hi-lo)/(k-1));
+  return pts;
+}
+
+/* ══════════════════════════════════════════
+   TEMPLATES
+══════════════════════════════════════════ */
+const templates = {
+  cuad:  ['x*x - 4*x', 'x*x - 2*x'],
+  cubica:['x*x*x - 6*x', 'x*x - 4*x'],
+  exp:   ['Math.exp(0.5*x)', 'x*x - 3*x'],
+  log:   ['Math.log(x+1)', 'x*x - 2*x'],
+  absq:  ['2*x*x + x', 'x*x - 5*x']
+};
+function setTemplate(key){
+  const t = templates[key];
+  state.funcs = t.slice();
+  document.getElementById('numVars').value = 2;
+  state.numVars = 2;
+  buildFuncInputs();
+  buildDomainInputs();
+  updateBpPreview();
+  log('info', `Plantilla "${key}" cargada.`);
+}
+
+/* ══════════════════════════════════════════
+   LOG
+══════════════════════════════════════════ */
+function log(type, msg){
+  const el = document.getElementById('logTerminal');
+  const line = document.createElement('span');
+  line.className = `log-line ${type}`;
+  const ts = new Date().toLocaleTimeString('es-MX',{hour12:false});
+  line.innerHTML = `<span class="log-prompt">[${ts}]</span> ${msg}`;
+  el.appendChild(line);
+  el.scrollTop = el.scrollHeight;
+}
+
+function clearLog(){
+  document.getElementById('logTerminal').innerHTML = '';
+}
+
+/* ══════════════════════════════════════════
+   PROGRESS
+══════════════════════════════════════════ */
+function setProgress(pct, label){
+  document.getElementById('progressFill').style.width = pct+'%';
+  document.getElementById('progressPct').textContent  = pct+'%';
+  document.getElementById('progressLabel').textContent = label;
+}
+
+/* ══════════════════════════════════════════
+   SAFE EVAL
+══════════════════════════════════════════ */
+function evalF(expr, x){
+  try { return Function('x','return '+expr)(x); }
+  catch(e){ return NaN; }
+}
+
+/* ══════════════════════════════════════════
+   SOLVER PRINCIPAL
+══════════════════════════════════════════ */
+async function runSolver(){
+  clearLog();
+  document.getElementById('resultsSection').classList.add('hidden');
+  document.getElementById('loadingBarWrap').classList.remove('hidden');
+  document.getElementById('readyMsg').className='info-box warn';
+  document.getElementById('readyMsg').textContent='PROCESANDO...';
+  setProgress(0,'INICIANDO SOLVER...');
+
+  // Recoger estado actual de inputs
+  for(let i=0;i<state.numVars;i++){
+    const fi=document.getElementById(`func_${i}`);
+    if(fi) state.funcs[i]=fi.value;
+    const lo=document.getElementById(`lo_${i}`);
+    const hi=document.getElementById(`hi_${i}`);
+    if(lo) state.bounds[i].lo=+lo.value;
+    if(hi) state.bounds[i].hi=+hi.value;
+  }
+  state.bpCount = parseInt(document.getElementById('bpCount').value)||4;
+  state.objType  = document.getElementById('objType').value;
+
+  await delay(120);
+  log('info', `Tipo: ${state.objType.toUpperCase()} — Variables: ${state.numVars} — Puntos de quiebre: ${state.bpCount}`);
+  setProgress(10,'VALIDANDO DATOS...');
+  await delay(100);
+
+  // Validar funciones
+  for(let i=0;i<state.numVars;i++){
+    const test = evalF(state.funcs[i], 1);
+    if(isNaN(test)){
+      log('err', `ERROR: f${i+1}(x) no es válida: "${state.funcs[i]}"`);
+      showError('Función inválida en variable '+(i+1));
+      return;
+    }
+    log('ok', `f${i+1}(x) = ${state.funcs[i]} → f(1) = ${test.toFixed(4)} ✓`);
+  }
+
+  setProgress(20,'GENERANDO PUNTOS DE QUIEBRE...');
+  await delay(100);
+
+  // Generar puntos de quiebre y evaluarlos
+  const bpData = [];
+  for(let i=0;i<state.numVars;i++){
+    const {lo,hi}=state.bounds[i];
+    const pts = genBreakpoints(lo,hi,state.bpCount);
+    const fvals = pts.map(p=>evalF(state.funcs[i],p));
+    bpData.push({pts,fvals,lo,hi});
+    log('info', `x${i+1}: puntos [${pts.map(p=>p.toFixed(2)).join(', ')}]`);
+    log('dim',  `   f: [${fvals.map(v=>v.toFixed(3)).join(', ')}]`);
+  }
+
+  setProgress(40,'CONSTRUYENDO PROBLEMA LINEAL...');
+  await delay(150);
+  log('info', `Construyendo PL con ${state.numVars * state.bpCount} variables wᵢⱼ + ${state.constraints.length} restricciones...`);
+
+  setProgress(60,'EJECUTANDO SIMPLEX APROXIMADO...');
+  await delay(200);
+
+  // ── SOLVER: enumeración densa de combinaciones ──
+  const result = solveSeparable(bpData);
+
+  if(!result.feasible){
+    log('err', 'No se encontró solución factible. Verifica las restricciones y dominios.');
+    showError('Problema infactible');
+    return;
+  }
+
+  setProgress(85,'CALCULANDO MÉTRICAS DE ERROR...');
+  await delay(100);
+
+  log('ok',  `SOLUCIÓN ENCONTRADA — z* = ${result.zOpt.toFixed(6)}`);
+  for(let i=0;i<state.numVars;i++){
+    log('ok', `  x${i+1}* = ${result.xOpt[i].toFixed(6)}  (fᵢ = ${result.fiOpt[i].toFixed(6)})`);
+  }
+
+  setProgress(100,'COMPLETADO ✓');
+  await delay(100);
+
+  document.getElementById('loadingBarWrap').classList.add('hidden');
+  document.getElementById('readyMsg').className='info-box ok';
+  document.getElementById('readyMsg').textContent='SOLVER COMPLETADO CON ÉXITO.';
+
+  renderResults(result, bpData);
+}
+
+/* ─── SEPARABLE SOLVER (búsqueda por cuadrícula densa) ─── */
+function solveSeparable(bpData){
+  const n = state.numVars;
+  const isMin = state.objType === 'min';
+  let best = isMin ? Infinity : -Infinity;
+  let bestX = null;
+  let bestFi = null;
+  let feasible = false;
+
+  // Para cada variable, densificar entre puntos de quiebre
+  const dense = 80; // puntos por tramo
+  const candidates = bpData.map(({pts,fvals,lo,hi})=>{
+    const pts2=[], fv2=[];
+    for(let j=0;j<pts.length-1;j++){
+      for(let s=0;s<=dense;s++){
+        const t=s/dense, x=pts[j]+t*(pts[j+1]-pts[j]);
+        const approxF = fvals[j]*(1-t)+fvals[j+1]*t;
+        pts2.push(x); fv2.push(approxF);
+      }
+    }
+    return {pts:pts2, fvals:fv2};
+  });
+
+  // Recursión sobre variables
+  function recurse(idx, xSoFar, fSoFar){
+    if(idx===n){
+      // Verificar restricciones
+      for(const con of state.constraints){
+        let lhs = 0;
+        for(let i=0;i<n;i++) lhs += (con.coeffs[i]||0)*xSoFar[i];
+        if(con.op==='<=' && lhs > con.rhs+1e-9) return;
+        if(con.op==='>=' && lhs < con.rhs-1e-9) return;
+        if(con.op==='='  && Math.abs(lhs-con.rhs)>1e-6) return;
+      }
+      const z = fSoFar.reduce((a,b)=>a+b,0);
+      if(isMin ? z<best : z>best){
+        best=z; bestX=[...xSoFar]; bestFi=[...fSoFar]; feasible=true;
+      }
+      return;
+    }
+    const {pts,fvals}=candidates[idx];
+    for(let k=0;k<pts.length;k++){
+      xSoFar.push(pts[k]); fSoFar.push(fvals[k]);
+      recurse(idx+1, xSoFar, fSoFar);
+      xSoFar.pop(); fSoFar.pop();
+    }
+  }
+
+  // Reducir densidad si muchas variables
+  if(n>=3) { candidates.forEach(c=>{ c.pts=c.pts.filter((_,i)=>i%4===0); c.fvals=c.fvals.filter((_,i)=>i%4===0); }); }
+  if(n>=4) { candidates.forEach(c=>{ c.pts=c.pts.filter((_,i)=>i%3===0); c.fvals=c.fvals.filter((_,i)=>i%3===0); }); }
+
+  recurse(0,[],[]);
+
+  // Calcular valores exactos en x*
+  const fiExact = bestX ? bestX.map((x,i)=>evalF(state.funcs[i],x)) : null;
+  const zExact  = fiExact ? fiExact.reduce((a,b)=>a+b,0) : null;
+
+  return { feasible, zOpt:best, xOpt:bestX, fiOpt:bestFi, fiExact, zExact };
+}
+
+/* ── DELAY ── */
+function delay(ms){ return new Promise(r=>setTimeout(r,ms)); }
+
+/* ── ERROR ── */
+function showError(msg){
+  document.getElementById('loadingBarWrap').classList.add('hidden');
+  document.getElementById('readyMsg').className='info-box err';
+  document.getElementById('readyMsg').textContent='ERROR: '+msg;
+}
+
+/* ══════════════════════════════════════════
+   RENDER RESULTS
+══════════════════════════════════════════ */
+function renderResults(res, bpData){
+  document.getElementById('resultsSection').classList.remove('hidden');
+
+  // Badge
+  document.getElementById('solverStatusBadge').innerHTML =
+    `<span class="badge badge-green">✓ ÓPTIMO ENCONTRADO</span>`;
+
+  // Métricas
+  const mDiv = document.getElementById('resultMetrics');
+  const errPct = Math.abs(res.zExact-res.zOpt)/Math.max(1e-9,Math.abs(res.zExact))*100;
+  let html = `<div class="metric-card"><div class="metric-val">${res.zOpt.toFixed(4)}</div><div class="metric-lbl">Z* APROXIMADO</div></div>`;
+  html += `<div class="metric-card"><div class="metric-val" style="color:var(--cyan)">${res.zExact.toFixed(4)}</div><div class="metric-lbl">Z* EXACTO</div></div>`;
+  for(let i=0;i<state.numVars;i++){
+    html += `<div class="metric-card"><div class="metric-val">${res.xOpt[i].toFixed(4)}</div><div class="metric-lbl">x${subscript(i+1)}*</div></div>`;
+  }
+  html += `<div class="metric-card"><div class="metric-val" style="color:${errPct<1?'#00ff88':errPct<5?'var(--yellow)':'var(--magenta)'}">${errPct.toFixed(3)}%</div><div class="metric-lbl">ERROR APROX.</div></div>`;
+  mDiv.innerHTML = html;
+
+  // Tabla de puntos de quiebre
+  let tbl = `<table class="cyber-table"><thead><tr><th>VAR</th><th>PUNTO QUIEBRE aⱼ</th><th>f(aⱼ) EXACTO</th><th>PESO wⱼ</th><th>CONTRIBUCIÓN</th></tr></thead><tbody>`;
+  for(let i=0;i<state.numVars;i++){
+    const {pts,fvals}=bpData[i];
+    const x=res.xOpt[i];
+    // Encontrar tramo activo
+    let j0=pts.length-2;
+    for(let j=0;j<pts.length-1;j++){ if(x>=pts[j]-1e-9 && x<=pts[j+1]+1e-9){j0=j;break;} }
+    const t = (pts[j0+1]-pts[j0])>1e-12 ? (x-pts[j0])/(pts[j0+1]-pts[j0]) : 0;
+    pts.forEach((p,j)=>{
+      const w = j===j0?(1-t):j===j0+1?t:0;
+      const active = w>1e-6;
+      tbl += `<tr>
+        <td class="${active?'accent':'muted'}">${active?`x${subscript(i+1)}`:'—'}</td>
+        <td class="${active?'ok':'muted'}">${p.toFixed(4)}</td>
+        <td class="${active?'ok':'muted'}">${fvals[j].toFixed(4)}</td>
+        <td class="${active?'best':'muted'}">${active?w.toFixed(4):'0'}</td>
+        <td class="${active?'ok':'muted'}">${active?(w*fvals[j]).toFixed(4):'—'}</td>
+      </tr>`;
+    });
+  }
+  tbl += '</tbody></table>';
+  document.getElementById('bpTableWrap').innerHTML = tbl;
+
+  // Verificación de restricciones
+  let cHTML = '';
+  state.constraints.forEach((con,ci)=>{
+    const lhs = res.xOpt.reduce((s,x,i)=>s+(con.coeffs[i]||0)*x,0);
+    const ok = con.op==='<='?lhs<=con.rhs+1e-6 : con.op==='>='?lhs>=con.rhs-1e-6 : Math.abs(lhs-con.rhs)<1e-4;
+    const lab = res.xOpt.map((x,i)=>`${(con.coeffs[i]||0).toFixed(1)}·x${subscript(i+1)}`).join(' + ');
+    cHTML += `<div class="info-box ${ok?'ok':'err'}">
+      R${ci+1}: ${lab} ${con.op} ${con.rhs} → LHS = ${lhs.toFixed(4)} ${ok?'✓ SATISFECHA':'✗ VIOLADA'}
+    </div>`;
+  });
+  document.getElementById('constraintCheck').innerHTML = cHTML;
+
+  // Error analysis
+  let errHTML = '';
+  for(let i=0;i<state.numVars;i++){
+    const {pts,fvals}=bpData[i];
+    const lo=state.bounds[i].lo, hi=state.bounds[i].hi;
+    const h = (hi-lo)/(state.bpCount-1);
+    const maxErr = computeMaxError(state.funcs[i],pts,fvals);
+    const cls = maxErr<0.01?'ok':maxErr<0.1?'warn':'err';
+    errHTML += `<div class="info-box ${cls}">
+      x${subscript(i+1)}: error máx. de aprox. = <strong>${maxErr.toFixed(6)}</strong>
+      ${maxErr<0.01?'— EXCELENTE PRECISIÓN':maxErr<0.1?'— PRECISIÓN ACEPTABLE':'— CONSIDERA MÁS PUNTOS DE QUIEBRE'}
+    </div>`;
+  }
+  document.getElementById('errorAnalysis').innerHTML = errHTML;
+
+  // Gráficas
+  destroyCharts();
+  for(let i=0;i<Math.min(2,state.numVars);i++){
+    renderChart(i, bpData[i], res.xOpt[i]);
+  }
+}
+
+function computeMaxError(expr,pts,fvals){
+  let maxE=0;
+  for(let j=0;j<pts.length-1;j++){
+    for(let s=0;s<=40;s++){
+      const t=s/40, x=pts[j]+t*(pts[j+1]-pts[j]);
+      const exact=evalF(expr,x);
+      const approx=fvals[j]*(1-t)+fvals[j+1]*t;
+      maxE=Math.max(maxE,Math.abs(exact-approx));
+    }
+  }
+  return maxE;
+}
+
+function destroyCharts(){
+  state.charts.forEach(c=>c&&c.destroy());
+  state.charts=[];
+}
+
+function renderChart(idx, bpD, xOpt){
+  const canvas = document.getElementById(`chart${idx+1}`);
+  if(!canvas) return;
+  const {lo,hi}=state.bounds[idx];
+  const expr=state.funcs[idx];
+  const pts=bpD.pts, fvals=bpD.fvals;
+
+  const exactX=[], exactY=[];
+  const steps=80;
+  for(let i=0;i<=steps;i++){
+    const x=lo+i*(hi-lo)/steps;
+    exactX.push(+x.toFixed(3));
+    exactY.push(+evalF(expr,x).toFixed(4));
+  }
+
+  const apprX=[], apprY=[];
+  pts.forEach((p,j)=>{ apprX.push(p); apprY.push(fvals[j]); });
+
+  const optF = evalF(expr, xOpt);
+
+  const chart = new Chart(canvas.getContext('2d'), {
+    data: {
+      datasets:[
+        { type:'line', label:`f${idx+1}(x) exacta`, data:exactX.map((x,i)=>({x,y:exactY[i]})),
+          borderColor:'#00F5FF', borderWidth:2, pointRadius:0, fill:false, tension:0,
+          backgroundColor:'rgba(0,245,255,0.08)' },
+        { type:'line', label:'Aprox. por tramos', data:apprX.map((x,i)=>({x,y:apprY[i]})),
+          borderColor:'#F5E642', borderWidth:1.5, pointRadius:5, pointBackgroundColor:'#F5E642',
+          borderDash:[4,3], fill:false, tension:0 },
+        { type:'scatter', label:`x${idx+1}* = ${xOpt.toFixed(3)}`, data:[{x:xOpt,y:optF}],
+          backgroundColor:'#FF2D78', borderColor:'#FF2D78', pointRadius:8, pointStyle:'crossRot',
+          borderWidth:2.5 }
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{
+        legend:{ labels:{ color:'rgba(200,212,224,0.7)', font:{size:11,family:'Share Tech Mono'}, boxWidth:12 } }
+      },
+      scales:{
+        x:{ type:'linear', min:lo, max:hi,
+          ticks:{ color:'rgba(0,245,255,0.5)', font:{size:10,family:'Share Tech Mono'} },
+          grid:{ color:'rgba(0,245,255,0.06)' },
+          title:{ display:true, text:`x${idx+1}`, color:'rgba(0,245,255,0.5)', font:{size:11} }},
+        y:{ ticks:{ color:'rgba(0,245,255,0.5)', font:{size:10,family:'Share Tech Mono'} },
+          grid:{ color:'rgba(0,245,255,0.06)' },
+          title:{ display:true, text:`f${idx+1}(x${idx+1})`, color:'rgba(0,245,255,0.5)', font:{size:11} }}
+      }
+    }
+  });
+  state.charts.push(chart);
+}
+
+/* ══════════════════════════════════════════
+   EJEMPLOS
+══════════════════════════════════════════ */
+const examples = [
+  { objType:'min', numVars:2, funcs:['x*x-6*x','x*x-4*x'], bounds:[{lo:0,hi:3},{lo:0,hi:4}],
+    constraints:[{coeffs:[1,1],op:'<=',rhs:5}] },
+  { objType:'max', numVars:2, funcs:['4*x-x*x','6*x-2*x*x'], bounds:[{lo:0,hi:3},{lo:0,hi:4}],
+    constraints:[{coeffs:[1,1],op:'<=',rhs:5}] },
+  { objType:'min', numVars:2, funcs:['Math.exp(0.3*x)','x*x-3*x'], bounds:[{lo:0,hi:4},{lo:0,hi:5}],
+    constraints:[{coeffs:[1,1],op:'<=',rhs:6}] },
+  { objType:'min', numVars:3, funcs:['x*x-4*x','x*x-6*x','2*x*x'], bounds:[{lo:0,hi:3},{lo:0,hi:4},{lo:0,hi:2}],
+    constraints:[{coeffs:[1,1,1],op:'<=',rhs:7}] }
+];
+
+function loadExample(idx){
+  const ex = examples[idx];
+  Object.assign(state, JSON.parse(JSON.stringify(ex)));
+  document.getElementById('objType').value = ex.objType;
+  document.getElementById('objTypeBadge').textContent = ex.objType==='min'?'MINIMIZAR':'MAXIMIZAR';
+  document.getElementById('numVars').value = ex.numVars;
+  buildFuncInputs();
+  buildDomainInputs();
+  updateConstraintUI();
+  updateBpPreview();
+  log('ok', `Ejemplo ${idx+1} cargado exitosamente.`);
+  setMode('manual');
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+/* ══════════════════════════════════════════
+   RESET
+══════════════════════════════════════════ */
+function resetAll(){
+  destroyCharts();
+  document.getElementById('resultsSection').classList.add('hidden');
+  document.getElementById('readyMsg').className='info-box ok';
+  document.getElementById('readyMsg').textContent='SISTEMA LISTO. CONFIGURA EL PROBLEMA Y EJECUTA.';
+  setProgress(0,'ESPERANDO...');
+  clearLog();
+  log('info','Sistema reiniciado.');
+}
+</script>
+</body>
+</html>

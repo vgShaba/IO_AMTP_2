@@ -1,0 +1,1286 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Programación Cuadrática — Método de Wolfe</title>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=JetBrains+Mono:wght@300;400;500;700&family=Sora:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+<style>
+/* ═══════════════════════════════════════
+   VARIABLES
+═══════════════════════════════════════ */
+:root {
+  --bg:      #09080e;
+  --panel:   #100f18;
+  --panel2:  #16152050;
+  --border:  #2a253a;
+  --border2: #3a3550;
+  --gold:    #d4a217;
+  --goldhov: #f0be40;
+  --cyan:    #2ec4d4;
+  --green:   #1dce7a;
+  --red:     #d94f3d;
+  --purple:  #9b72e0;
+  --text:    #cec8e8;
+  --text2:   #807898;
+  --muted:   #403858;
+  --pivotbg: rgba(212,162,23,.18);
+  --enterbg: rgba(46,196,212,.1);
+  --leavebg: rgba(155,114,224,.1);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:'Sora',sans-serif;
+  font-weight:300;
+  min-height:100vh;
+  overflow-x:hidden;
+  line-height:1.5;
+}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+
+/* ── Background ── */
+body::before{
+  content:'';position:fixed;inset:0;
+  background:
+    radial-gradient(ellipse 60% 40% at 10% 10%, rgba(155,114,224,.07) 0%, transparent 60%),
+    radial-gradient(ellipse 50% 50% at 85% 80%, rgba(46,196,212,.06) 0%, transparent 60%);
+  pointer-events:none;z-index:0;
+}
+/* Fine grid */
+body::after{
+  content:'';position:fixed;inset:0;
+  background-image:
+    linear-gradient(rgba(255,255,255,.015) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(255,255,255,.015) 1px,transparent 1px);
+  background-size:28px 28px;
+  pointer-events:none;z-index:0;
+}
+
+/* ═══════════════════════════════════════
+   LAYOUT
+═══════════════════════════════════════ */
+.app{
+  position:relative;z-index:1;
+  max-width:1360px;margin:0 auto;
+  padding:0 20px 80px;
+}
+
+/* ═══════════════════════════════════════
+   HEADER
+═══════════════════════════════════════ */
+header{
+  padding:40px 0 28px;
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:flex-end;justify-content:space-between;
+  flex-wrap:wrap;gap:12px;
+  animation:fadeDown .6s ease both;
+}
+.title-block h1{
+  font-family:'Libre Baskerville',serif;
+  font-size:clamp(1.5rem,3vw,2.4rem);
+  font-weight:700;font-style:italic;
+  color:var(--gold);
+  text-shadow:0 0 40px rgba(212,162,23,.3);
+  letter-spacing:-.01em;
+  line-height:1.2;
+}
+.title-block .subtitle{
+  font-size:.75rem;letter-spacing:.18em;
+  color:var(--text2);text-transform:uppercase;
+  margin-top:4px;
+  font-family:'JetBrains Mono',monospace;
+}
+.method-tag{
+  font-family:'JetBrains Mono',monospace;
+  font-size:.68rem;letter-spacing:.12em;
+  color:var(--cyan);border:1px solid rgba(46,196,212,.3);
+  padding:6px 14px;background:rgba(46,196,212,.06);
+  white-space:nowrap;
+}
+
+/* ═══════════════════════════════════════
+   TWO COLUMN LAYOUT
+═══════════════════════════════════════ */
+.grid-main{
+  display:grid;
+  grid-template-columns:360px 1fr;
+  gap:24px;
+  margin-top:28px;
+}
+@media(max-width:900px){.grid-main{grid-template-columns:1fr}}
+
+/* ═══════════════════════════════════════
+   PANELS / CARDS
+═══════════════════════════════════════ */
+.panel{
+  background:var(--panel);
+  border:1px solid var(--border);
+  padding:24px;
+}
+.panel-title{
+  font-family:'Libre Baskerville',serif;
+  font-size:.95rem;font-weight:700;
+  color:var(--gold);
+  letter-spacing:.04em;
+  margin-bottom:20px;
+  padding-bottom:12px;
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:10px;
+}
+.panel-title .badge{
+  font-family:'JetBrains Mono',monospace;
+  font-size:.6rem;letter-spacing:.12em;
+  color:var(--bg);background:var(--gold);
+  padding:2px 8px;
+}
+
+/* ═══════════════════════════════════════
+   FORM CONTROLS
+═══════════════════════════════════════ */
+.form-row{display:flex;gap:10px;margin-bottom:16px;align-items:center;flex-wrap:wrap}
+.form-label{
+  font-size:.7rem;letter-spacing:.15em;color:var(--text2);
+  text-transform:uppercase;margin-bottom:6px;
+  font-family:'JetBrains Mono',monospace;
+  display:block;
+}
+
+.size-ctrl{display:flex;align-items:center;gap:8px}
+.size-ctrl span{
+  font-family:'JetBrains Mono',monospace;
+  font-size:.75rem;color:var(--text2);
+}
+
+.number-input{
+  background:var(--bg);border:1px solid var(--border2);
+  color:var(--text);font-family:'JetBrains Mono',monospace;
+  font-size:.88rem;padding:7px 10px;
+  outline:none;width:100%;
+  transition:border-color .2s;
+  -moz-appearance:textfield;
+}
+.number-input::-webkit-outer-spin-button,
+.number-input::-webkit-inner-spin-button{-webkit-appearance:none}
+.number-input:focus{border-color:var(--gold)}
+
+select.form-select{
+  background:var(--bg);border:1px solid var(--border2);
+  color:var(--text);font-family:'Sora',sans-serif;font-size:.8rem;
+  padding:8px 12px;outline:none;cursor:pointer;
+  width:100%;
+  transition:border-color .2s;
+}
+select.form-select:focus{border-color:var(--gold)}
+select.form-select option{background:var(--panel)}
+
+/* ── Matrix input grid ── */
+.matrix-section{margin-bottom:20px}
+.matrix-header{
+  display:flex;align-items:baseline;gap:8px;margin-bottom:8px;
+}
+.matrix-name{
+  font-family:'Libre Baskerville',serif;
+  font-style:italic;font-size:1rem;
+  color:var(--gold);
+}
+.matrix-desc{
+  font-size:.7rem;color:var(--text2);
+  font-family:'JetBrains Mono',monospace;
+}
+.matrix-grid{
+  display:inline-grid;gap:3px;
+  border-left:2px solid var(--border2);border-right:2px solid var(--border2);
+  padding:4px 8px;
+  position:relative;
+}
+.matrix-grid::before,.matrix-grid::after{
+  content:'';position:absolute;
+  width:6px;height:100%;
+  border:2px solid var(--border2);
+}
+.matrix-grid::before{top:0;left:-8px;border-right:none}
+.matrix-grid::after{top:0;right:-8px;border-left:none}
+.matrix-grid .number-input{
+  width:62px;padding:6px 7px;font-size:.82rem;text-align:center;
+}
+
+/* ── Buttons ── */
+.btn{
+  font-family:'Sora',sans-serif;font-size:.78rem;font-weight:600;
+  letter-spacing:.08em;padding:11px 24px;
+  border:none;cursor:pointer;
+  transition:all .2s;
+}
+.btn-primary{
+  background:var(--gold);color:var(--bg);
+  clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);
+}
+.btn-primary:hover{background:var(--goldhov);box-shadow:0 0 20px rgba(212,162,23,.35)}
+.btn-secondary{
+  background:none;border:1px solid var(--border2);color:var(--text2);
+  font-size:.73rem;padding:8px 16px;
+}
+.btn-secondary:hover{border-color:var(--text);color:var(--text)}
+
+/* ═══════════════════════════════════════
+   MATH DISPLAY
+═══════════════════════════════════════ */
+.formulation{
+  font-family:'JetBrains Mono',monospace;
+  font-size:.78rem;line-height:1.9;
+  color:var(--text2);
+  background:rgba(255,255,255,.02);
+  border-left:2px solid var(--gold);
+  padding:14px 16px;
+  margin-bottom:16px;
+}
+.formulation .kw{color:var(--gold)}
+.formulation .var{color:var(--cyan)}
+.formulation .op{color:var(--purple)}
+.formulation .num{color:var(--green)}
+.formulation .comment{color:var(--muted);font-style:italic}
+
+/* ── Variable legend ── */
+.var-legend{
+  display:flex;flex-wrap:wrap;gap:8px;
+  margin-bottom:16px;font-size:.7rem;
+  font-family:'JetBrains Mono',monospace;
+}
+.vl-item{
+  display:flex;align-items:center;gap:6px;
+  background:var(--panel2);border:1px solid var(--border);
+  padding:4px 10px;
+}
+.vl-dot{width:8px;height:8px;border-radius:50%}
+.vl-name{color:var(--text)}
+.vl-desc{color:var(--text2)}
+
+/* ═══════════════════════════════════════
+   ITERATION CARDS
+═══════════════════════════════════════ */
+.iter-list{display:flex;flex-direction:column;gap:16px;margin-top:4px}
+
+.iter-card{
+  border:1px solid var(--border);
+  background:var(--panel);
+  overflow:hidden;
+  animation:fadeUp .3s ease both;
+}
+
+.iter-card-header{
+  display:flex;align-items:center;gap:12px;
+  padding:12px 16px;
+  background:rgba(255,255,255,.02);
+  border-bottom:1px solid var(--border);
+  cursor:pointer;user-select:none;
+}
+.iter-card-header:hover{background:rgba(255,255,255,.04)}
+.iter-num{
+  font-family:'JetBrains Mono',monospace;
+  font-size:.65rem;letter-spacing:.1em;
+  color:var(--bg);background:var(--gold);
+  padding:3px 8px;min-width:60px;text-align:center;
+}
+.iter-desc{
+  font-size:.78rem;color:var(--text);flex:1;
+  font-family:'JetBrains Mono',monospace;
+}
+.iter-obj{
+  font-family:'JetBrains Mono',monospace;
+  font-size:.72rem;color:var(--green);
+}
+.iter-chevron{
+  font-size:.7rem;color:var(--text2);
+  transition:transform .2s;
+}
+.iter-card.collapsed .iter-chevron{transform:rotate(-90deg)}
+
+.iter-body{padding:16px;overflow-x:auto}
+.iter-card.collapsed .iter-body{display:none}
+
+/* ── Tableau ── */
+.tableau-wrap{
+  overflow-x:auto;
+  margin-bottom:14px;
+  font-family:'JetBrains Mono',monospace;
+  font-size:.72rem;
+}
+.tableau-title{
+  font-size:.65rem;letter-spacing:.15em;color:var(--text2);
+  text-transform:uppercase;margin-bottom:8px;
+}
+table.tab{
+  border-collapse:collapse;
+  white-space:nowrap;
+}
+table.tab th,table.tab td{
+  padding:5px 10px;
+  border:1px solid var(--border);
+  text-align:right;
+  min-width:70px;
+}
+table.tab th{
+  background:rgba(255,255,255,.03);
+  color:var(--text2);font-weight:500;
+  letter-spacing:.1em;
+}
+table.tab th.rhs-hdr{
+  color:var(--gold);border-left:2px solid var(--border2);
+}
+table.tab td.basis-cell{
+  text-align:left;color:var(--text2);
+  background:rgba(255,255,255,.02);
+  border-right:2px solid var(--border2);
+  min-width:44px;
+}
+table.tab td.obj-row{
+  background:rgba(212,162,23,.06);color:var(--gold);
+}
+table.tab td.rhs-cell{
+  border-left:2px solid var(--border2);
+  color:var(--text);font-weight:500;
+}
+/* Highlights */
+table.tab td.enter-col{background:var(--enterbg);color:var(--cyan)}
+table.tab th.enter-hdr{background:rgba(46,196,212,.12);color:var(--cyan)}
+table.tab tr.leave-row td{background:var(--leavebg)}
+table.tab tr.leave-row td.enter-col{background:var(--pivotbg);color:var(--gold);font-weight:700}
+table.tab td.art-col{color:var(--red);opacity:.7}
+table.tab th.art-hdr{color:var(--red);opacity:.8}
+
+/* ── Solution line ── */
+.iter-solution{
+  display:flex;flex-wrap:wrap;gap:12px;
+  font-family:'JetBrains Mono',monospace;
+  font-size:.74rem;
+}
+.sol-chip{
+  background:rgba(255,255,255,.03);border:1px solid var(--border);
+  padding:5px 12px;
+  display:flex;align-items:center;gap:8px;
+}
+.sol-chip .sol-var{color:var(--cyan)}
+.sol-chip .sol-val{color:var(--text)}
+.sol-chip .sol-obj{color:var(--green);font-weight:700}
+
+/* ── Basis display ── */
+.basis-display{
+  display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;
+  font-family:'JetBrains Mono',monospace;font-size:.7rem;
+}
+.basis-var{
+  border:1px solid var(--border2);
+  padding:3px 9px;color:var(--purple);
+}
+.enter-badge{
+  border:1px solid var(--cyan);color:var(--cyan);
+  padding:3px 9px;
+}
+.leave-badge{
+  border:1px solid var(--purple);color:var(--purple);
+  padding:3px 9px;text-decoration:line-through;opacity:.7;
+}
+
+/* ═══════════════════════════════════════
+   SOLUTION BOX
+═══════════════════════════════════════ */
+.solution-box{
+  background:rgba(29,206,122,.06);
+  border:1px solid rgba(29,206,122,.3);
+  padding:24px;
+  animation:fadeUp .4s ease both;
+}
+.sol-title{
+  font-family:'Libre Baskerville',serif;
+  font-size:1.1rem;font-weight:700;
+  color:var(--green);margin-bottom:16px;
+}
+.sol-row{
+  display:flex;align-items:baseline;gap:12px;
+  margin-bottom:10px;
+  font-family:'JetBrains Mono',monospace;
+  font-size:.85rem;
+}
+.sol-key{color:var(--text2);min-width:80px}
+.sol-val-big{color:var(--text);font-size:1rem}
+.sol-optimal-badge{
+  font-size:.65rem;letter-spacing:.12em;
+  color:var(--bg);background:var(--green);
+  padding:3px 10px;vertical-align:middle;
+}
+
+.error-box{
+  background:rgba(217,79,61,.08);
+  border:1px solid rgba(217,79,61,.3);
+  padding:20px;color:var(--red);
+  font-family:'JetBrains Mono',monospace;font-size:.82rem;
+}
+
+/* ── Empty state ── */
+.empty-state{
+  text-align:center;padding:60px 20px;
+  color:var(--muted);
+  font-family:'Libre Baskerville',serif;
+  font-style:italic;
+  font-size:.9rem;
+}
+
+/* ═══════════════════════════════════════
+   WOLFE SYSTEM DISPLAY
+═══════════════════════════════════════ */
+.kkt-system{
+  font-family:'JetBrains Mono',monospace;
+  font-size:.73rem;line-height:2;
+  background:rgba(255,255,255,.02);
+  border:1px solid var(--border);
+  padding:16px;margin-bottom:16px;
+}
+.kkt-row{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.kkt-eq{color:var(--gold)}
+.kkt-var-x{color:var(--cyan)}
+.kkt-var-w{color:var(--purple)}
+.kkt-var-v{color:var(--green)}
+.kkt-var-u{color:var(--gold)}
+.kkt-var-a{color:var(--red)}
+.kkt-coef{color:var(--text2)}
+.kkt-rhs{color:var(--text);margin-left:6px}
+.kkt-sign{color:var(--text2);margin:0 2px}
+
+/* ═══════════════════════════════════════
+   ANIMATIONS
+═══════════════════════════════════════ */
+@keyframes fadeDown{from{opacity:0;transform:translateY(-12px)}to{opacity:1;transform:translateY(0)}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+
+/* ── Spinner ── */
+.spinner{
+  width:20px;height:20px;
+  border:2px solid var(--border2);
+  border-top-color:var(--gold);
+  border-radius:50%;
+  animation:spin .8s linear infinite;
+  display:inline-block;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── Responsive ── */
+@media(max-width:600px){
+  header{flex-direction:column;align-items:flex-start}
+  .matrix-grid .number-input{width:52px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- ════════════════════ HEADER ════════════════════ -->
+<header>
+  <div class="title-block">
+    <h1>Programación Cuadrática</h1>
+    <p class="subtitle">// método de wolfe • condiciones KKT • simplex modificado</p>
+  </div>
+  <div class="method-tag">WOLFE METHOD — PHASE I SIMPLEX</div>
+</header>
+
+<!-- ════════════════════ MAIN GRID ════════════════════ -->
+<div class="grid-main">
+
+  <!-- ════════ LEFT: INPUT ════════ -->
+  <div style="display:flex;flex-direction:column;gap:16px">
+
+    <!-- Problem size -->
+    <div class="panel" style="animation:fadeUp .4s ease both">
+      <div class="panel-title">
+        <span class="badge">01</span> Configuración
+      </div>
+
+      <label class="form-label">Ejemplo predefinido</label>
+      <select class="form-select" id="preset-select" onchange="loadPreset(this.value)" style="margin-bottom:16px">
+        <option value="">— Seleccionar ejemplo —</option>
+        <option value="1">Ej. 1 — Mínimo sin restricciones activas</option>
+        <option value="2">Ej. 2 — Mínimo sobre restricción</option>
+        <option value="3">Ej. 3 — Múltiples restricciones</option>
+        <option value="4">Ej. 4 — Variables correlacionadas</option>
+      </select>
+
+      <div class="form-row">
+        <div>
+          <label class="form-label">Variables (n)</label>
+          <div class="size-ctrl">
+            <button class="btn btn-secondary" onclick="changeSize('n',-1)">−</button>
+            <span id="n-disp" style="font-family:'JetBrains Mono',monospace;color:var(--text);min-width:20px;text-align:center">2</span>
+            <button class="btn btn-secondary" onclick="changeSize('n',1)">+</button>
+          </div>
+        </div>
+        <div>
+          <label class="form-label">Restricciones (m)</label>
+          <div class="size-ctrl">
+            <button class="btn btn-secondary" onclick="changeSize('m',-1)">−</button>
+            <span id="m-disp" style="font-family:'JetBrains Mono',monospace;color:var(--text);min-width:20px;text-align:center">1</span>
+            <button class="btn btn-secondary" onclick="changeSize('m',1)">+</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Matrices -->
+    <div class="panel" style="animation:fadeUp .4s .05s ease both">
+      <div class="panel-title"><span class="badge">02</span> Función Objetivo</div>
+      <p style="font-size:.73rem;color:var(--text2);margin-bottom:16px;font-family:'JetBrains Mono',monospace">
+        min f(x) = ½ xᵀ<em style="color:var(--gold)">Q</em>x + <em style="color:var(--cyan)">c</em>ᵀx
+      </p>
+
+      <div class="matrix-section">
+        <div class="matrix-header">
+          <span class="matrix-name">Q</span>
+          <span class="matrix-desc">simétrica definida positiva (n×n)</span>
+        </div>
+        <div id="Q-wrap"></div>
+      </div>
+
+      <div class="matrix-section">
+        <div class="matrix-header">
+          <span class="matrix-name">c</span>
+          <span class="matrix-desc">vector coeficientes (n×1)</span>
+        </div>
+        <div id="c-wrap"></div>
+      </div>
+    </div>
+
+    <div class="panel" style="animation:fadeUp .4s .1s ease both">
+      <div class="panel-title"><span class="badge">03</span> Restricciones</div>
+      <p style="font-size:.73rem;color:var(--text2);margin-bottom:16px;font-family:'JetBrains Mono',monospace">
+        s.a. <em style="color:var(--purple)">A</em>x ≤ <em style="color:var(--green)">b</em>,&nbsp; x ≥ 0
+      </p>
+
+      <div class="matrix-section">
+        <div class="matrix-header">
+          <span class="matrix-name">A</span>
+          <span class="matrix-desc">coeficientes restricciones (m×n)</span>
+        </div>
+        <div id="A-wrap"></div>
+      </div>
+
+      <div class="matrix-section">
+        <div class="matrix-header">
+          <span class="matrix-name">b</span>
+          <span class="matrix-desc">lado derecho (m×1)</span>
+        </div>
+        <div id="b-wrap"></div>
+      </div>
+    </div>
+
+    <button class="btn btn-primary" onclick="solve()" style="width:100%;font-size:.85rem;padding:14px">
+      ▶ RESOLVER CON MÉTODO DE WOLFE
+    </button>
+
+  </div><!-- end left -->
+
+  <!-- ════════ RIGHT: OUTPUT ════════ -->
+  <div id="output">
+    <div class="empty-state">
+      Ingresa los datos del problema y presiona<br>
+      <strong style="color:var(--gold)">Resolver</strong> para iniciar el método de Wolfe.
+    </div>
+  </div>
+
+</div><!-- end grid -->
+</div><!-- end app -->
+
+<!-- ════════════════════ JAVASCRIPT ════════════════════ -->
+<script>
+/* ─────────────────────────────────────────────────────
+   STATE
+───────────────────────────────────────────────────── */
+let N = 2, M = 1;
+const MIN_N = 1, MAX_N = 4, MIN_M = 1, MAX_M = 4;
+
+/* ─────────────────────────────────────────────────────
+   SIZE CONTROLS
+───────────────────────────────────────────────────── */
+function changeSize(which, delta) {
+  if (which === 'n') {
+    N = Math.max(MIN_N, Math.min(MAX_N, N + delta));
+    document.getElementById('n-disp').textContent = N;
+  } else {
+    M = Math.max(MIN_M, Math.min(MAX_M, M + delta));
+    document.getElementById('m-disp').textContent = M;
+  }
+  buildInputs();
+  document.getElementById('preset-select').value = '';
+}
+
+/* ─────────────────────────────────────────────────────
+   BUILD INPUT GRIDS
+───────────────────────────────────────────────────── */
+function buildInputs(vals) {
+  buildMatrix('Q-wrap', N, N, vals?.Q, (i,j) => i===j ? 2 : 0);
+  buildVector('c-wrap', N, vals?.c, () => 0);
+  buildMatrix('A-wrap', M, N, vals?.A, () => 1);
+  buildVector('b-wrap', M, vals?.b, () => 4);
+}
+
+function buildMatrix(wrapperId, rows, cols, vals, defVal) {
+  const wrap = document.getElementById(wrapperId);
+  const grid = document.createElement('div');
+  grid.className = 'matrix-grid';
+  grid.style.gridTemplateColumns = `repeat(${cols}, auto)`;
+  grid.style.display = 'inline-grid';
+  for (let i = 0; i < rows; i++) {
+    for (let j = 0; j < cols; j++) {
+      const inp = document.createElement('input');
+      inp.type = 'number';
+      inp.className = 'number-input';
+      inp.step = 'any';
+      inp.value = vals ? vals[i][j] : defVal(i, j);
+      inp.dataset.r = i; inp.dataset.c = j;
+      grid.appendChild(inp);
+    }
+  }
+  wrap.innerHTML = '';
+  wrap.appendChild(grid);
+}
+
+function buildVector(wrapperId, size, vals, defVal) {
+  const wrap = document.getElementById(wrapperId);
+  const grid = document.createElement('div');
+  grid.className = 'matrix-grid';
+  grid.style.gridTemplateColumns = 'auto';
+  grid.style.display = 'inline-grid';
+  for (let i = 0; i < size; i++) {
+    const inp = document.createElement('input');
+    inp.type = 'number';
+    inp.className = 'number-input';
+    inp.step = 'any';
+    inp.value = vals ? vals[i] : defVal(i);
+    inp.dataset.r = i;
+    grid.appendChild(inp);
+  }
+  wrap.innerHTML = '';
+  wrap.appendChild(grid);
+}
+
+function readMatrix(wrapperId, rows, cols) {
+  const inputs = document.getElementById(wrapperId).querySelectorAll('input');
+  const M = Array.from({length: rows}, () => new Array(cols).fill(0));
+  inputs.forEach(inp => { M[+inp.dataset.r][+inp.dataset.c] = parseFloat(inp.value) || 0; });
+  return M;
+}
+
+function readVector(wrapperId, size) {
+  const inputs = document.getElementById(wrapperId).querySelectorAll('input');
+  const v = new Array(size).fill(0);
+  inputs.forEach(inp => { v[+inp.dataset.r] = parseFloat(inp.value) || 0; });
+  return v;
+}
+
+/* ─────────────────────────────────────────────────────
+   PRESETS
+───────────────────────────────────────────────────── */
+const PRESETS = {
+  '1': {
+    label: 'Mínimo interior — sin restricción activa',
+    n: 2, m: 1,
+    Q: [[2,0],[0,2]], c: [-4,-2],
+    A: [[1,1]], b: [10]
+  },
+  '2': {
+    label: 'Mínimo sobre la restricción',
+    n: 2, m: 1,
+    Q: [[2,0],[0,2]], c: [-2,-4],
+    A: [[1,1]], b: [3]
+  },
+  '3': {
+    label: 'Múltiples restricciones activas',
+    n: 2, m: 3,
+    Q: [[2,0],[0,2]], c: [-4,-2],
+    A: [[1,1],[1,0],[0,1]], b: [4,3,3]
+  },
+  '4': {
+    label: 'Variables correlacionadas',
+    n: 2, m: 2,
+    Q: [[4,2],[2,4]], c: [-6,-4],
+    A: [[1,1],[2,1]], b: [4,6]
+  }
+};
+
+function loadPreset(key) {
+  if (!key) return;
+  const p = PRESETS[key];
+  N = p.n; M = p.m;
+  document.getElementById('n-disp').textContent = N;
+  document.getElementById('m-disp').textContent = M;
+  buildInputs(p);
+}
+
+/* ─────────────────────────────────────────────────────
+   WOLFE SOLVER
+───────────────────────────────────────────────────── */
+class WolfeSolver {
+  constructor(Q, c, A, b) {
+    this.Q = Q; this.c = c; this.A = A; this.b = b;
+    this.n = c.length; this.m = b.length;
+    this.snapshots = [];
+    this.solution = null;
+    // offsets
+    this.xOff = 0;
+    this.wOff = this.n;
+    this.vOff = this.n + this.m;
+    this.uOff = 2*this.n + this.m;
+    this.aOff = 2*this.n + 2*this.m;
+    this.numArt = 0;
+    this.varCount = 0;
+  }
+
+  varName(col) {
+    const {n,m,xOff,wOff,vOff,uOff,aOff} = this;
+    if (col < wOff)  return `x${sub(col-xOff+1)}`;
+    if (col < vOff)  return `w${sub(col-wOff+1)}`;
+    if (col < uOff)  return `v${sub(col-vOff+1)}`;
+    if (col < aOff)  return `u${sub(col-uOff+1)}`;
+    return `a${sub(col-aOff+1)}`;
+  }
+
+  varType(col) {
+    const {n,m,xOff,wOff,vOff,uOff,aOff} = this;
+    if (col < wOff)  return 'x';
+    if (col < vOff)  return 'w';
+    if (col < uOff)  return 'v';
+    if (col < aOff)  return 'u';
+    return 'a';
+  }
+
+  solve() {
+    const {n,m,Q,c,A,b,xOff,wOff,vOff,uOff} = this;
+    let aOff = this.aOff;
+    const EPS = 1e-9;
+
+    // Determine initial basis setup for each row
+    const rowInfo = [];
+    let numArt = 0;
+
+    // Stationarity rows: Qx + A'w - v = -c
+    for (let i = 0; i < n; i++) {
+      if (c[i] > EPS) {
+        // Flip row: -Qx - A'w + v = c[i] > 0 → v[i] basic
+        rowInfo.push({type:'flip_v', basicVar: vOff+i});
+      } else {
+        // RHS = -c[i] >= 0, need artificial
+        rowInfo.push({type:'art', artCol: aOff+numArt, basicVar: aOff+numArt});
+        numArt++;
+      }
+    }
+    // Primal rows: Ax + u = b
+    for (let j = 0; j < m; j++) {
+      if (b[j] >= -EPS) {
+        rowInfo.push({type:'u', basicVar: uOff+j});
+      } else {
+        // Flip: -Ax - u + a = -b[j] > 0
+        rowInfo.push({type:'flip_u', artCol: aOff+numArt, basicVar: aOff+numArt});
+        numArt++;
+      }
+    }
+
+    this.numArt = numArt;
+    const totalVars = 2*n + 2*m + numArt;
+    const totalRows = n + m;
+    this.varCount = totalVars;
+
+    // Build tableau (totalRows+1) × (totalVars+1)
+    const T = Array.from({length: totalRows+1}, () => new Float64Array(totalVars+1));
+    const basis = new Int32Array(totalRows);
+
+    // Stationarity rows
+    for (let i = 0; i < n; i++) {
+      const ri = rowInfo[i];
+      const s = ri.type === 'flip_v' ? -1 : 1;
+      for (let j = 0; j < n; j++) T[i][xOff+j] = s * Q[i][j];
+      for (let j = 0; j < m; j++) T[i][wOff+j] = s * A[j][i];
+      T[i][vOff+i] = -s;
+      if (ri.type === 'art') {
+        T[i][ri.artCol] = 1;
+        T[i][totalVars] = -c[i]; // >= 0
+        basis[i] = ri.artCol;
+      } else {
+        T[i][totalVars] = c[i]; // > 0
+        basis[i] = ri.basicVar;
+      }
+    }
+    // Primal rows
+    for (let j = 0; j < m; j++) {
+      const row = n+j;
+      const ri = rowInfo[row];
+      const s = ri.type === 'flip_u' ? -1 : 1;
+      for (let k = 0; k < n; k++) T[row][xOff+k] = s * A[j][k];
+      T[row][uOff+j] = s;
+      if (ri.type === 'flip_u') {
+        T[row][ri.artCol] = 1;
+        T[row][totalVars] = -b[j]; // > 0
+        basis[row] = ri.artCol;
+      } else {
+        T[row][totalVars] = b[j];
+        basis[row] = ri.basicVar;
+      }
+    }
+
+    // Complementarity pairs
+    const complPair = new Int32Array(totalVars).fill(-1);
+    for (let i = 0; i < n; i++) { complPair[xOff+i]=vOff+i; complPair[vOff+i]=xOff+i; }
+    for (let j = 0; j < m; j++) { complPair[wOff+j]=uOff+j; complPair[uOff+j]=wOff+j; }
+
+    // Phase 1 objective: minimize sum(artificials)
+    for (let k = 0; k < numArt; k++) T[totalRows][aOff+k] = 1;
+    for (let r = 0; r < totalRows; r++) {
+      if (basis[r] >= aOff) {
+        const cf = T[totalRows][basis[r]];
+        if (Math.abs(cf) > EPS)
+          for (let c = 0; c <= totalVars; c++) T[totalRows][c] -= cf * T[r][c];
+      }
+    }
+
+    // Snapshot: initial tableau
+    this.snapshots.push(this.snap(T, basis, -1, -1, totalVars, totalRows, 'Tableau inicial (Fase I)', numArt, aOff));
+
+    // ── Simplex iterations ──
+    const MAX_ITER = 80;
+    for (let it = 0; it < MAX_ITER; it++) {
+      // Forbidden set (complementarity)
+      const basicSet = new Set(Array.from(basis));
+      const forbidden = new Set();
+      for (const bv of basicSet) if (complPair[bv] >= 0) forbidden.add(complPair[bv]);
+
+      // Find most negative reduced cost
+      let entering = -1, minCoef = -EPS;
+      for (let col = 0; col < totalVars; col++) {
+        if (forbidden.has(col)) continue;
+        if (T[totalRows][col] < minCoef) { minCoef = T[totalRows][col]; entering = col; }
+      }
+      if (entering < 0) break; // optimal
+
+      // Minimum ratio test
+      let leaving = -1, minRatio = Infinity;
+      for (let r = 0; r < totalRows; r++) {
+        const aij = T[r][entering];
+        if (aij > EPS) {
+          const ratio = T[r][totalVars] / aij;
+          if (ratio < minRatio - EPS) { minRatio = ratio; leaving = r; }
+        }
+      }
+      if (leaving < 0) { this.solution = {status:'unbounded'}; return; }
+
+      const desc = `Iteración ${it+1}: entra ${this.varName(entering)}, sale ${this.varName(basis[leaving])}`;
+      this.snapshots.push(this.snap(T, basis, entering, leaving, totalVars, totalRows, desc, numArt, aOff));
+
+      this.pivot(T, basis, entering, leaving, totalVars, totalRows);
+    }
+
+    // Check feasibility
+    let sumArt = 0;
+    for (let r = 0; r < totalRows; r++) if (basis[r] >= aOff) sumArt += T[r][totalVars];
+
+    // Final snapshot
+    this.snapshots.push(this.snap(T, basis, -1, -1, totalVars, totalRows,
+      sumArt < 1e-7 ? 'Tableau final — solución óptima' : 'Infactible', numArt, aOff));
+
+    if (sumArt > 1e-7) { this.solution = {status:'infeasible'}; return; }
+
+    // Extract
+    const x = new Array(n).fill(0);
+    for (let r = 0; r < totalRows; r++) {
+      const bv = basis[r];
+      if (bv >= xOff && bv < xOff+n) x[bv-xOff] = Math.max(0, T[r][totalVars]);
+    }
+    const w = new Array(m).fill(0);
+    for (let r = 0; r < totalRows; r++) {
+      const bv = basis[r];
+      if (bv >= wOff && bv < wOff+m) w[bv-wOff] = Math.max(0, T[r][totalVars]);
+    }
+
+    let fval = 0;
+    for (let i = 0; i < n; i++) {
+      fval += c[i]*x[i];
+      for (let j = 0; j < n; j++) fval += 0.5*x[i]*Q[i][j]*x[j];
+    }
+
+    // Verify constraints
+    const constraints = A.map((row,j) => ({lhs: row.reduce((s,a,k)=>s+a*x[k],0), rhs: b[j]}));
+
+    this.solution = {status:'optimal', x, w, fval, constraints};
+  }
+
+  snap(T, basis, entering, leaving, totalVars, totalRows, desc, numArt, aOff) {
+    const {n,c,Q} = this;
+    const xOff = this.xOff;
+    const x = new Array(n).fill(0);
+    for (let r = 0; r < totalRows; r++) {
+      const bv = basis[r];
+      if (bv >= xOff && bv < xOff+n) x[bv-xOff] = T[r][totalVars];
+    }
+    let fval = null;
+    if (x.every(xi => xi >= -1e-9)) {
+      fval = 0;
+      for (let i = 0; i < n; i++) {
+        fval += c[i]*Math.max(0,x[i]);
+        for (let j = 0; j < n; j++) fval += 0.5*Math.max(0,x[i])*Q[i][j]*Math.max(0,x[j]);
+      }
+    }
+    const phase1Obj = -T[totalRows][totalVars];
+    return {
+      desc, entering, leaving,
+      basis: Array.from(basis),
+      tableau: T.map(r => Array.from(r)),
+      totalVars, totalRows,
+      x: [...x], fval, phase1Obj
+    };
+  }
+
+  pivot(T, basis, entering, leaving, totalVars, totalRows) {
+    const piv = T[leaving][entering];
+    for (let c = 0; c <= totalVars; c++) T[leaving][c] /= piv;
+    for (let r = 0; r <= totalRows; r++) {
+      if (r === leaving) continue;
+      const f = T[r][entering];
+      if (Math.abs(f) < 1e-13) continue;
+      for (let c = 0; c <= totalVars; c++) T[r][c] -= f * T[leaving][c];
+    }
+    basis[leaving] = entering;
+  }
+}
+
+/* ─────────────────────────────────────────────────────
+   UNICODE SUBSCRIPT HELPER
+───────────────────────────────────────────────────── */
+function sub(n) {
+  return String(n).split('').map(d => '₀₁₂₃₄₅₆₇₈₉'[d]).join('');
+}
+
+function fmt(v) {
+  if (Math.abs(v) < 1e-9) return '0';
+  if (Number.isInteger(v) || Math.abs(v - Math.round(v)) < 1e-9)
+    return String(Math.round(v));
+  return v.toFixed(4).replace(/\.?0+$/, '');
+}
+
+/* ─────────────────────────────────────────────────────
+   SOLVE ENTRY POINT
+───────────────────────────────────────────────────── */
+function solve() {
+  const Q = readMatrix('Q-wrap', N, N);
+  const c = readVector('c-wrap', N);
+  const A = readMatrix('A-wrap', M, N);
+  const b = readVector('b-wrap', M);
+
+  const out = document.getElementById('output');
+  out.innerHTML = '<div style="display:flex;align-items:center;gap:12px;padding:40px;color:var(--text2);font-family:\'JetBrains Mono\',monospace;font-size:.8rem"><span class="spinner"></span> Resolviendo…</div>';
+
+  setTimeout(() => {
+    try {
+      const solver = new WolfeSolver(Q, c, A, b);
+      solver.solve();
+      renderOutput(solver, Q, c, A, b, out);
+    } catch(e) {
+      out.innerHTML = `<div class="error-box">ERROR: ${e.message}</div>`;
+    }
+  }, 50);
+}
+
+/* ─────────────────────────────────────────────────────
+   RENDER OUTPUT
+───────────────────────────────────────────────────── */
+function renderOutput(solver, Q, c, A, b, out) {
+  const {n,m} = solver;
+  const sol = solver.solution;
+
+  let html = '';
+
+  // ── Problem formulation ──
+  html += '<div class="panel" style="margin-bottom:16px;animation:fadeUp .3s ease both">';
+  html += '<div class="panel-title"><span class="badge">PROB</span> Formulación del problema</div>';
+  html += buildFormulation(Q, c, A, b, n, m);
+  html += '</div>';
+
+  // ── Variable legend ──
+  html += '<div class="panel" style="margin-bottom:16px;animation:fadeUp .3s .05s ease both">';
+  html += '<div class="panel-title"><span class="badge">SYS</span> Sistema de Wolfe (condiciones KKT)</div>';
+  html += buildKKTExplanation(solver, Q, c, A, b);
+  html += buildVarLegend(solver);
+  html += '</div>';
+
+  // ── Solution ──
+  if (sol.status === 'optimal') {
+    html += '<div class="solution-box" style="margin-bottom:16px">';
+    html += '<div class="sol-title">✓ Solución Óptima Encontrada</div>';
+    for (let i = 0; i < n; i++) {
+      html += `<div class="sol-row"><span class="sol-key">x${sub(i+1)}*</span><span class="sol-val-big">${fmt(sol.x[i])}</span></div>`;
+    }
+    html += `<div class="sol-row" style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(29,206,122,.2)">
+      <span class="sol-key">f(x*)</span>
+      <span class="sol-val-big" style="color:var(--green)">${fmt(sol.fval)}</span>
+      <span class="sol-optimal-badge">ÓPTIMO GLOBAL</span>
+    </div>`;
+    // Constraints verification
+    html += '<div style="margin-top:14px;font-family:\'JetBrains Mono\',monospace;font-size:.72rem;color:var(--text2)">';
+    html += '<div style="margin-bottom:6px;letter-spacing:.12em;text-transform:uppercase;font-size:.64rem">Verificación de restricciones:</div>';
+    sol.constraints.forEach((ct,j) => {
+      const sat = ct.lhs <= ct.rhs + 1e-7;
+      html += `<div style="margin-bottom:4px;color:${sat?'var(--green)':'var(--red)'}">
+        ${sat?'✓':'✗'} Restricción ${j+1}: ${fmt(ct.lhs)} ≤ ${fmt(ct.rhs)}
+      </div>`;
+    });
+    html += '</div></div>';
+  } else if (sol.status === 'infeasible') {
+    html += '<div class="error-box" style="margin-bottom:16px">✗ El problema es infactible (no existe punto KKT factible).</div>';
+  } else if (sol.status === 'unbounded') {
+    html += '<div class="error-box" style="margin-bottom:16px">✗ El problema es no acotado.</div>';
+  }
+
+  // ── Iterations ──
+  html += '<div style="margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">';
+  html += '<div style="font-family:\'Libre Baskerville\',serif;font-style:italic;color:var(--gold);font-size:1rem">Iteraciones del método simplex</div>';
+  const iterCount = solver.snapshots.filter(s => s.entering >= 0).length;
+  html += `<div style="font-family:'JetBrains Mono',monospace;font-size:.7rem;color:var(--text2)">${iterCount} pivote(s) • ${solver.snapshots.length} tableros</div>`;
+  html += '</div>';
+
+  html += '<div class="iter-list">';
+  solver.snapshots.forEach((snap, idx) => {
+    html += buildIterCard(snap, idx, solver);
+  });
+  html += '</div>';
+
+  out.innerHTML = html;
+
+  // Collapse all except first and last
+  document.querySelectorAll('.iter-card').forEach((card, i) => {
+    if (i > 0 && i < solver.snapshots.length - 1) {
+      card.classList.add('collapsed');
+    }
+  });
+}
+
+/* ─────────────────────────────────────────────────────
+   BUILD FORMULATION TEXT
+───────────────────────────────────────────────────── */
+function buildFormulation(Q, c, A, b, n, m) {
+  let html = '<div class="formulation">';
+  // objective
+  let objTerms = [];
+  for (let i = 0; i < n; i++) {
+    for (let j = i; j < n; j++) {
+      const v = (i===j ? Q[i][j] : 2*Q[i][j]);
+      if (Math.abs(v) > 1e-9) {
+        if (i===j) objTerms.push(`<span class="num">${fmt(v/2)}</span><span class="var">x${sub(i+1)}</span>²`);
+        else objTerms.push(`<span class="num">${fmt(v)}</span><span class="var">x${sub(i+1)}x${sub(j+1)}</span>`);
+      }
+    }
+  }
+  for (let i = 0; i < n; i++) {
+    if (Math.abs(c[i]) > 1e-9) {
+      const sign = c[i] > 0 ? '+' : '−';
+      objTerms.push(`<span class="op">${sign}</span><span class="num">${fmt(Math.abs(c[i]))}</span><span class="var">x${sub(i+1)}</span>`);
+    }
+  }
+  html += `<span class="kw">min</span>  f(x) = ${objTerms.join(' ')}<br>`;
+  html += `<span class="kw">s.a.</span><br>`;
+  for (let j = 0; j < m; j++) {
+    const terms = A[j].map((a,k) => `<span class="num">${fmt(a)}</span><span class="var">x${sub(k+1)}</span>`);
+    html += `&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;${terms.join(' + ')} <span class="op">≤</span> <span class="num">${fmt(b[j])}</span><br>`;
+  }
+  html += `&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="var">x</span> <span class="op">≥</span> <span class="num">0</span>`;
+  html += '</div>';
+  return html;
+}
+
+/* ─────────────────────────────────────────────────────
+   KKT EXPLANATION
+───────────────────────────────────────────────────── */
+function buildKKTExplanation(solver, Q, c, A, b) {
+  const {n,m} = solver;
+  let html = `<div style="font-size:.73rem;color:var(--text2);margin-bottom:12px;line-height:1.8">
+    Las condiciones KKT para este PQ convexo son <em>necesarias y suficientes</em>.<br>
+    El Método de Wolfe resuelve el siguiente sistema lineal aumentado con complementariedad:
+  </div>`;
+  html += '<div class="kkt-system">';
+  // Stationarity rows
+  for (let i = 0; i < n; i++) {
+    let terms = [];
+    for (let j = 0; j < n; j++) {
+      if (Math.abs(Q[i][j]) > 1e-9)
+        terms.push(`<span class="kkt-coef">${fmt(Q[i][j])}</span><span class="kkt-var-x">x${sub(j+1)}</span>`);
+    }
+    for (let j = 0; j < m; j++) {
+      if (Math.abs(A[j][i]) > 1e-9)
+        terms.push(`<span class="kkt-coef">${fmt(A[j][i])}</span><span class="kkt-var-w">w${sub(j+1)}</span>`);
+    }
+    terms.push(`<span class="kkt-sign">−</span><span class="kkt-var-v">v${sub(i+1)}</span>`);
+    const rhs = fmt(-c[i]);
+    html += `<div class="kkt-row">${terms.join('<span class="kkt-sign"> + </span>')} <span class="kkt-eq"> = </span><span class="kkt-rhs">${rhs}</span><span style="color:var(--muted);margin-left:12px;font-size:.65em">[estacionariedad x${sub(i+1)}]</span></div>`;
+  }
+  for (let j = 0; j < m; j++) {
+    let terms = A[j].map((a,k) => `<span class="kkt-coef">${fmt(a)}</span><span class="kkt-var-x">x${sub(k+1)}</span>`);
+    terms.push(`<span class="kkt-var-u">u${sub(j+1)}</span>`);
+    html += `<div class="kkt-row">${terms.join('<span class="kkt-sign"> + </span>')} <span class="kkt-eq"> = </span><span class="kkt-rhs">${fmt(b[j])}</span><span style="color:var(--muted);margin-left:12px;font-size:.65em">[factibilidad primal]</span></div>`;
+  }
+  html += `<div style="margin-top:8px;font-size:.66rem;color:var(--text2)">
+    Complementariedad:&nbsp;<span class="kkt-var-x">xᵢ</span><span class="kkt-sign">·</span><span class="kkt-var-v">vᵢ</span> = 0,&nbsp;
+    <span class="kkt-var-w">wⱼ</span><span class="kkt-sign">·</span><span class="kkt-var-u">uⱼ</span> = 0 &nbsp;∀i,j
+  </div>`;
+  html += '</div>';
+  return html;
+}
+
+function buildVarLegend(solver) {
+  const {n,m,numArt} = solver;
+  let html = '<div class="var-legend">';
+  for (let i=0;i<n;i++) html+=`<div class="vl-item"><div class="vl-dot" style="background:var(--cyan)"></div><span class="vl-name">x${sub(i+1)}</span><span class="vl-desc">primal</span></div>`;
+  for (let j=0;j<m;j++) html+=`<div class="vl-item"><div class="vl-dot" style="background:var(--purple)"></div><span class="vl-name">w${sub(j+1)}</span><span class="vl-desc">dual</span></div>`;
+  for (let i=0;i<n;i++) html+=`<div class="vl-item"><div class="vl-dot" style="background:var(--green)"></div><span class="vl-name">v${sub(i+1)}</span><span class="vl-desc">slack KKT</span></div>`;
+  for (let j=0;j<m;j++) html+=`<div class="vl-item"><div class="vl-dot" style="background:var(--gold)"></div><span class="vl-name">u${sub(j+1)}</span><span class="vl-desc">holgura</span></div>`;
+  if (numArt > 0) for (let k=0;k<numArt;k++) html+=`<div class="vl-item"><div class="vl-dot" style="background:var(--red)"></div><span class="vl-name">a${sub(k+1)}</span><span class="vl-desc">artificial</span></div>`;
+  html += '</div>';
+  return html;
+}
+
+/* ─────────────────────────────────────────────────────
+   BUILD ITERATION CARD
+───────────────────────────────────────────────────── */
+function buildIterCard(snap, idx, solver) {
+  const {entering, leaving, basis, tableau, totalVars, totalRows, desc, x, fval, phase1Obj} = snap;
+  const {numArt, aOff} = solver;
+  const isInitial = idx === 0;
+  const isFinal = idx === solver.snapshots.length - 1;
+
+  let label = isInitial ? 'INICIAL' : isFinal ? 'FINAL' : `ITER. ${idx}`;
+  let objStr = fval !== null ? `f(x) = ${fmt(fval)}` : '';
+
+  let html = `<div class="iter-card" id="iter-card-${idx}">`;
+  html += `<div class="iter-card-header" onclick="toggleCard('iter-card-${idx}')">
+    <span class="iter-num">${label}</span>
+    <span class="iter-desc">${escHtml(desc)}</span>
+    <span class="iter-obj">${objStr}</span>
+    <span class="iter-chevron">▾</span>
+  </div>`;
+  html += '<div class="iter-body">';
+
+  // Current basis + entering/leaving
+  html += '<div style="margin-bottom:10px">';
+  if (entering >= 0) {
+    html += '<div style="font-size:.67rem;letter-spacing:.15em;color:var(--text2);text-transform:uppercase;font-family:\'JetBrains Mono\',monospace;margin-bottom:6px">Base actual → cambio</div>';
+    html += '<div class="basis-display">';
+    basis.forEach(bv => {
+      const nm = solver.varName(bv);
+      html += `<span class="basis-var">${nm}</span>`;
+    });
+    html += `<span style="color:var(--text2);font-family:'JetBrains Mono',monospace;font-size:.7rem;padding:3px 6px">→</span>`;
+    html += `<span class="enter-badge">entra: ${solver.varName(entering)}</span>`;
+    html += `<span class="leave-badge">sale: ${solver.varName(basis[leaving])}</span>`;
+    html += '</div>';
+  } else {
+    html += '<div class="basis-display">';
+    basis.forEach(bv => { html += `<span class="basis-var">${solver.varName(bv)}</span>`; });
+    html += '</div>';
+  }
+  html += '</div>';
+
+  // Tableau
+  html += buildTableauHTML(snap, solver);
+
+  // Solution chips
+  html += '<div class="iter-solution" style="margin-top:12px">';
+  for (let i = 0; i < solver.n; i++) {
+    html += `<div class="sol-chip"><span class="sol-var">x${sub(i+1)}</span><span class="sol-val">${fmt(Math.max(0,x[i]))}</span></div>`;
+  }
+  if (fval !== null) {
+    html += `<div class="sol-chip"><span style="color:var(--text2)">f(x)</span><span class="sol-obj">${fmt(fval)}</span></div>`;
+  }
+  html += `<div class="sol-chip"><span style="color:var(--text2)">Σ artificiales</span><span style="color:${phase1Obj < 1e-7 ? 'var(--green)' : 'var(--red)'};font-family:'JetBrains Mono',monospace">${fmt(phase1Obj)}</span></div>`;
+  html += '</div>';
+
+  html += '</div></div>'; // iter-body, iter-card
+  return html;
+}
+
+function buildTableauHTML(snap, solver) {
+  const {entering, leaving, basis, tableau, totalVars, totalRows} = snap;
+  const {numArt, aOff} = solver;
+
+  let html = '<div class="tableau-wrap">';
+  html += '<div class="tableau-title">Tableau simplex (cols: variables | última col: RHS)</div>';
+  html += '<table class="tab"><thead><tr>';
+  html += '<th style="text-align:left;min-width:50px;color:var(--text2)">Base</th>';
+  for (let col = 0; col <= totalVars; col++) {
+    const isEntering = col === entering;
+    const isRhs = col === totalVars;
+    const isArt = !isRhs && col >= aOff;
+    let cls = '';
+    if (isEntering) cls = 'enter-hdr';
+    else if (isRhs) cls = 'rhs-hdr';
+    else if (isArt) cls = 'art-hdr';
+    const label = isRhs ? 'RHS' : solver.varName(col);
+    html += `<th class="${cls}">${label}</th>`;
+  }
+  html += '</tr></thead><tbody>';
+
+  // Constraint rows
+  for (let r = 0; r < totalRows; r++) {
+    const isLeaving = r === leaving;
+    const rowCls = isLeaving ? 'leave-row' : '';
+    html += `<tr class="${rowCls}">`;
+    html += `<td class="basis-cell">${solver.varName(basis[r])}</td>`;
+    for (let col = 0; col <= totalVars; col++) {
+      const v = tableau[r][col];
+      const isEnter = col === entering;
+      const isRhs = col === totalVars;
+      const isArt = !isRhs && col >= aOff;
+      let cls = '';
+      if (isEnter) cls = 'enter-col';
+      else if (isRhs) cls = 'rhs-cell';
+      else if (isArt) cls = 'art-col';
+      html += `<td class="${cls}">${fmt(v)}</td>`;
+    }
+    html += '</tr>';
+  }
+
+  // Objective row (Phase 1)
+  html += `<tr>`;
+  html += `<td class="basis-cell" style="color:var(--gold);font-style:italic">obj</td>`;
+  for (let col = 0; col <= totalVars; col++) {
+    const v = tableau[totalRows][col];
+    const isRhs = col === totalVars;
+    const isArt = !isRhs && col >= aOff;
+    let cls = 'obj-row';
+    if (isRhs) cls += ' rhs-cell';
+    if (isArt) cls += ' art-col';
+    html += `<td class="${cls}">${fmt(v)}</td>`;
+  }
+  html += '</tr>';
+
+  html += '</tbody></table>';
+  html += '</div>';
+  return html;
+}
+
+/* ─────────────────────────────────────────────────────
+   TOGGLE CARD
+───────────────────────────────────────────────────── */
+function toggleCard(id) {
+  document.getElementById(id).classList.toggle('collapsed');
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+/* ─────────────────────────────────────────────────────
+   INIT
+───────────────────────────────────────────────────── */
+buildInputs();
+loadPreset('2');
+document.getElementById('preset-select').value = '2';
+</script>
+</body>
+</html>

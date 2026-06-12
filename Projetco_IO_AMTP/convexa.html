@@ -1,0 +1,1613 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CORPUS//CONVEX — OPTIMIZATION ENGINE v3.0.77</title>
+<link href="https://fonts.googleapis.com/css2?family=VT323&family=Exo+2:wght@300;400;600;700;900&family=Orbitron:wght@400;600;900&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+/* ══════════════════════════════════════════
+   VARIABLES & RESET
+══════════════════════════════════════════ */
+:root {
+  --bg:        #060409;
+  --bg2:       #0C0812;
+  --bg3:       #110E18;
+  --panel:     #0E0B16;
+  --orange:    #FF6B00;
+  --magenta:   #E040FB;
+  --pink:      #FF2D9B;
+  --cyan:      #00E5FF;
+  --green:     #39FF14;
+  --dim:       rgba(200,190,220,0.45);
+  --b-mg:      rgba(224,64,251,0.28);
+  --b-or:      rgba(255,107,0,0.28);
+  --b-cy:      rgba(0,229,255,0.22);
+  --glow-mg:   0 0 10px rgba(224,64,251,.8), 0 0 30px rgba(224,64,251,.3);
+  --glow-or:   0 0 10px rgba(255,107,0,.8),  0 0 30px rgba(255,107,0,.3);
+  --glow-cy:   0 0 10px rgba(0,229,255,.8),  0 0 30px rgba(0,229,255,.3);
+  --font-hud:  'VT323', monospace;
+  --font-body: 'Exo 2', sans-serif;
+  --font-head: 'Orbitron', sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  color: rgba(220,210,235,0.85);
+  font-family: var(--font-body);
+  font-size: 14px;
+  min-height: 100vh;
+  overflow-x: hidden;
+  cursor: crosshair;
+}
+
+/* ── ANIMATED GRID BG ── */
+body::before {
+  content:'';
+  position:fixed; inset:0;
+  background-image:
+    linear-gradient(rgba(224,64,251,.04) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(224,64,251,.04) 1px,transparent 1px),
+    linear-gradient(rgba(255,107,0,.02) 2px,transparent 2px),
+    linear-gradient(90deg,rgba(255,107,0,.02) 2px,transparent 2px);
+  background-size:60px 60px, 60px 60px, 180px 180px, 180px 180px;
+  animation: gridDrift 20s linear infinite;
+  pointer-events:none; z-index:0;
+}
+@keyframes gridDrift {
+  from { background-position: 0 0, 0 0, 0 0, 0 0; }
+  to   { background-position: 60px 60px, 60px 60px, 180px 180px, 180px 180px; }
+}
+
+/* ── SCANLINES ── */
+body::after {
+  content:'';
+  position:fixed; inset:0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 3px,
+    rgba(0,0,0,.12) 3px,
+    rgba(0,0,0,.12) 4px
+  );
+  pointer-events:none; z-index:9999;
+}
+
+/* ── CORNER GLOW EFFECT ── */
+.glow-blob {
+  position: fixed;
+  border-radius: 50%;
+  filter: blur(80px);
+  pointer-events: none;
+  z-index: 0;
+}
+.glow-blob.tl { width:300px;height:300px;top:-80px;left:-80px;background:rgba(224,64,251,.07); }
+.glow-blob.br { width:400px;height:400px;bottom:-100px;right:-100px;background:rgba(255,107,0,.06); }
+.glow-blob.mid { width:200px;height:200px;top:50%;left:50%;background:rgba(0,229,255,.04);transform:translate(-50%,-50%); }
+
+/* ════════════════════════════════════════
+   LAYOUT
+════════════════════════════════════════ */
+.page { position:relative; z-index:1; max-width:1140px; margin:0 auto; padding:0 20px 80px; }
+
+/* ════════════════════════════════════════
+   HEADER
+════════════════════════════════════════ */
+header {
+  padding: 44px 0 28px;
+  border-bottom: 1px solid var(--b-mg);
+  margin-bottom: 32px;
+  position: relative;
+}
+header::before {
+  content:'';
+  position:absolute; bottom:-1px; left:0;
+  width:280px; height:2px;
+  background:linear-gradient(90deg, var(--orange), transparent);
+  box-shadow: var(--glow-or);
+}
+header::after {
+  content:'';
+  position:absolute; bottom:-1px; left:0;
+  width:80px; height:2px;
+  background: var(--magenta);
+  box-shadow: var(--glow-mg);
+}
+
+.hdr-eyebrow {
+  font-family: var(--font-hud);
+  font-size: 15px;
+  color: var(--orange);
+  letter-spacing: 4px;
+  margin-bottom: 6px;
+  opacity: .8;
+}
+.hdr-eyebrow::before { content:'> '; color:var(--magenta); }
+
+h1 {
+  font-family: var(--font-head);
+  font-size: clamp(24px,4.5vw,44px);
+  font-weight: 900;
+  letter-spacing: 3px;
+  line-height: 1;
+  color: var(--magenta);
+  text-shadow: var(--glow-mg);
+}
+h1 em { color:var(--orange); font-style:normal; text-shadow:var(--glow-or); }
+
+.hdr-sub {
+  font-family: var(--font-hud);
+  font-size: 14px;
+  color: rgba(0,229,255,0.45);
+  margin-top: 10px;
+  letter-spacing: 2px;
+}
+
+.status-strip {
+  display:flex; gap:20px; align-items:center;
+  margin-top:16px;
+  font-family: var(--font-hud);
+  font-size:14px;
+  color: rgba(224,64,251,0.55);
+}
+.pulse-dot {
+  width:8px; height:8px; border-radius:50%;
+  background:var(--green); box-shadow:0 0 10px var(--green);
+  animation:blink 1.8s ease-in-out infinite;
+}
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:.15} }
+
+/* ════════════════════════════════════════
+   MODE SELECTOR (tabs)
+════════════════════════════════════════ */
+.mode-bar {
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:0;
+  margin-bottom:28px;
+  border:1px solid var(--b-mg);
+}
+.mode-btn {
+  padding:14px 10px;
+  font-family:var(--font-head);
+  font-size:10px;
+  letter-spacing:1.5px;
+  text-transform:uppercase;
+  text-align:center;
+  cursor:pointer;
+  border:none;
+  background:transparent;
+  color:rgba(224,64,251,0.35);
+  border-right:1px solid var(--b-mg);
+  transition:all .2s;
+  position:relative;
+  overflow:hidden;
+}
+.mode-btn:last-child { border-right:none; }
+.mode-btn::before {
+  content:'';
+  position:absolute; inset:0;
+  background:linear-gradient(135deg,rgba(224,64,251,.0),rgba(255,107,0,.0));
+  transition:all .3s;
+}
+.mode-btn.active {
+  color:var(--orange);
+  text-shadow:var(--glow-or);
+  background:rgba(255,107,0,.06);
+  border-bottom:2px solid var(--orange);
+  box-shadow:inset 0 -2px 12px rgba(255,107,0,.08);
+}
+.mode-btn.active::before { background:linear-gradient(135deg,rgba(224,64,251,.04),rgba(255,107,0,.06)); }
+.mode-btn:hover:not(.active) { color:rgba(224,64,251,.7); background:rgba(224,64,251,.03); }
+.mode-label { display:block; font-size:16px; margin-bottom:3px; }
+
+/* ════════════════════════════════════════
+   PANELS
+════════════════════════════════════════ */
+.grid { display:grid; gap:18px; }
+.g2 { grid-template-columns:1fr 1fr; }
+.g3 { grid-template-columns:1fr 1fr 1fr; }
+.full { grid-column:1/-1; }
+@media(max-width:740px){ .g2,.g3{ grid-template-columns:1fr; } }
+
+.panel {
+  background:var(--panel);
+  border:1px solid var(--b-mg);
+  position:relative;
+  overflow:hidden;
+  animation:fadeUp .45s ease both;
+}
+.panel::before {
+  content:'';
+  position:absolute; top:0; left:0; right:0;
+  height:1px;
+  background:linear-gradient(90deg,var(--magenta),var(--orange),transparent);
+  opacity:.5;
+}
+
+/* corner marks */
+.panel::after {
+  content:'';
+  position:absolute; top:0; right:0;
+  width:18px; height:18px;
+  border-top:2px solid var(--orange);
+  border-right:2px solid var(--orange);
+}
+
+@keyframes fadeUp { from{opacity:0;transform:translateY(18px)} to{opacity:1;transform:translateY(0)} }
+
+.ph {
+  display:flex; align-items:center; gap:10px;
+  padding:11px 16px;
+  border-bottom:1px solid var(--b-mg);
+  background:rgba(224,64,251,.03);
+}
+.ph-diamond {
+  width:9px; height:9px;
+  border:1px solid var(--magenta);
+  transform:rotate(45deg);
+  box-shadow:var(--glow-mg);
+  flex-shrink:0;
+}
+.ph-title {
+  font-family:var(--font-hud);
+  font-size:14px;
+  letter-spacing:2.5px;
+  color:var(--magenta);
+  text-transform:uppercase;
+}
+.ph-right { margin-left:auto; }
+
+.pb { padding:18px; }
+
+/* ════════════════════════════════════════
+   FORM ELEMENTS
+════════════════════════════════════════ */
+.field { margin-bottom:14px; }
+.field label {
+  display:block;
+  font-family:var(--font-hud);
+  font-size:13px;
+  color:rgba(0,229,255,0.55);
+  letter-spacing:1.5px;
+  margin-bottom:5px;
+  text-transform:uppercase;
+}
+
+input[type=text],input[type=number],select,textarea {
+  width:100%;
+  background:rgba(0,0,0,.65);
+  border:1px solid rgba(224,64,251,.22);
+  color:var(--orange);
+  font-family:var(--font-hud);
+  font-size:16px;
+  padding:8px 12px;
+  outline:none;
+  transition:border-color .2s, box-shadow .2s;
+}
+input[type=text]:focus,input[type=number]:focus,select:focus,textarea:focus {
+  border-color:var(--magenta);
+  box-shadow:0 0 0 2px rgba(224,64,251,.12), inset 0 0 10px rgba(224,64,251,.04);
+}
+select option { background:var(--bg2); color:var(--orange); }
+textarea { resize:vertical; min-height:56px; }
+
+.row2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.row3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; }
+
+input[type=range] {
+  width:100%; -webkit-appearance:none;
+  background:transparent; margin-top:4px;
+}
+input[type=range]::-webkit-slider-runnable-track {
+  height:2px; background:rgba(224,64,251,.2);
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance:none; width:14px; height:14px;
+  border:2px solid var(--magenta); background:var(--bg);
+  margin-top:-6px; box-shadow:var(--glow-mg); cursor:pointer;
+  border-radius:0; transform:rotate(45deg);
+}
+
+/* ════════════════════════════════════════
+   BUTTONS
+════════════════════════════════════════ */
+.btn {
+  display:inline-flex; align-items:center; gap:8px;
+  font-family:var(--font-head);
+  font-size:10px; font-weight:700;
+  letter-spacing:2px; text-transform:uppercase;
+  padding:11px 22px; border:1px solid;
+  cursor:pointer; background:transparent;
+  position:relative; overflow:hidden;
+  transition:all .2s;
+  clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);
+}
+.btn::after {
+  content:'';
+  position:absolute; top:0; left:-100%; width:100%; height:100%;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.07),transparent);
+  transition:left .5s;
+}
+.btn:hover::after { left:100%; }
+
+.btn-mg { color:var(--magenta); border-color:var(--magenta); box-shadow:var(--glow-mg); }
+.btn-mg:hover { background:rgba(224,64,251,.1); box-shadow:0 0 24px rgba(224,64,251,.8); }
+
+.btn-or { color:var(--bg); background:var(--orange); border-color:var(--orange); box-shadow:var(--glow-or); font-weight:900; }
+.btn-or:hover { background:#FF8C00; box-shadow:0 0 30px rgba(255,107,0,1), 0 0 60px rgba(255,107,0,.4); }
+
+.btn-cy { color:var(--cyan); border-color:var(--cyan); box-shadow:var(--glow-cy); }
+.btn-cy:hover { background:rgba(0,229,255,.08); }
+
+.btn-sm { padding:7px 14px; font-size:9px; }
+.btn-row { display:flex; gap:10px; flex-wrap:wrap; margin-top:16px; }
+
+/* ════════════════════════════════════════
+   BADGES / TAGS
+════════════════════════════════════════ */
+.badge {
+  font-family:var(--font-hud); font-size:13px;
+  padding:2px 10px; border:1px solid;
+  letter-spacing:1px; text-transform:uppercase;
+}
+.b-mg  { color:var(--magenta); border-color:rgba(224,64,251,.4); }
+.b-or  { color:var(--orange);  border-color:rgba(255,107,0,.4); }
+.b-cy  { color:var(--cyan);    border-color:rgba(0,229,255,.4); }
+.b-gr  { color:var(--green);   border-color:rgba(57,255,20,.4); }
+.b-red { color:#FF3B30;        border-color:rgba(255,59,48,.4); }
+
+/* ════════════════════════════════════════
+   INFO BOXES
+════════════════════════════════════════ */
+.info {
+  border-left:2px solid;
+  padding:10px 14px;
+  font-size:13px; line-height:1.7;
+  margin:10px 0;
+}
+.info-mg { border-color:var(--magenta); background:rgba(224,64,251,.04); color:rgba(224,64,251,.75); }
+.info-or { border-color:var(--orange);  background:rgba(255,107,0,.04);  color:rgba(255,107,0,.8); }
+.info-cy { border-color:var(--cyan);    background:rgba(0,229,255,.04);  color:rgba(0,229,255,.7); }
+.info-gr { border-color:var(--green);   background:rgba(57,255,20,.04);  color:rgba(57,255,20,.8); }
+.info-red{ border-color:#FF3B30;        background:rgba(255,59,48,.04);  color:rgba(255,59,48,.8); }
+
+/* ════════════════════════════════════════
+   DIVIDERS
+════════════════════════════════════════ */
+.div-line {
+  display:flex; align-items:center; gap:10px; margin:18px 0;
+}
+.div-line::before,.div-line::after {
+  content:''; flex:1; height:1px;
+  background:linear-gradient(90deg,transparent,rgba(224,64,251,.3));
+}
+.div-line::after { background:linear-gradient(90deg,rgba(224,64,251,.3),transparent); }
+.div-line span {
+  font-family:var(--font-hud); font-size:12px;
+  color:rgba(224,64,251,.45); letter-spacing:2px; white-space:nowrap;
+}
+
+/* ════════════════════════════════════════
+   FORMULA BOX
+════════════════════════════════════════ */
+.formula {
+  background:rgba(0,0,0,.6);
+  border:1px solid rgba(224,64,251,.18);
+  padding:12px 16px;
+  font-family:var(--font-hud);
+  font-size:16px;
+  color:rgba(220,210,235,.9);
+  line-height:2.1;
+  margin:10px 0;
+  position:relative;
+}
+.formula::before {
+  content:'';
+  position:absolute; left:0; top:0; bottom:0;
+  width:2px;
+  background:linear-gradient(180deg,var(--magenta),var(--orange));
+}
+
+/* ════════════════════════════════════════
+   RESULT CARD
+════════════════════════════════════════ */
+.result-wrap {
+  background:rgba(0,0,0,.5);
+  border:1px solid rgba(255,107,0,.25);
+  padding:20px;
+  margin-top:8px;
+  position:relative;
+}
+.result-wrap::before {
+  content:'◈ SOLUCIÓN ÓPTIMA';
+  position:absolute; top:-10px; left:14px;
+  background:var(--panel);
+  padding:0 8px;
+  font-family:var(--font-hud);
+  font-size:13px; letter-spacing:2px;
+  color:var(--orange);
+}
+.result-wrap::after {
+  content:'';
+  position:absolute; bottom:0; left:0; right:0;
+  height:2px;
+  background:linear-gradient(90deg,var(--orange),var(--magenta),transparent);
+}
+
+.metric-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:12px; }
+.metric {
+  background:rgba(0,0,0,.4);
+  border:1px solid rgba(255,107,0,.18);
+  padding:14px 12px;
+  text-align:center;
+  position:relative;
+}
+.metric::before {
+  content:'';
+  position:absolute; top:0; left:0; right:0; height:1px;
+  background:linear-gradient(90deg,var(--orange),var(--magenta));
+}
+.metric-v {
+  font-family:var(--font-head);
+  font-size:22px; font-weight:700;
+  color:var(--orange);
+  text-shadow:var(--glow-or);
+  line-height:1; margin-bottom:5px;
+}
+.metric-l {
+  font-family:var(--font-hud);
+  font-size:12px; letter-spacing:1px;
+  color:rgba(0,229,255,.55);
+  text-transform:uppercase;
+}
+
+/* ════════════════════════════════════════
+   TERMINAL / LOG
+════════════════════════════════════════ */
+.terminal {
+  background:rgba(0,0,0,.75);
+  border:1px solid rgba(224,64,251,.15);
+  padding:14px 16px;
+  font-family:var(--font-hud);
+  font-size:15px; line-height:1.8;
+  max-height:200px; overflow-y:auto;
+}
+.terminal::-webkit-scrollbar { width:3px; }
+.terminal::-webkit-scrollbar-thumb { background:rgba(224,64,251,.3); }
+.tl { display:block; }
+.tl-ok  { color:var(--green); }
+.tl-err { color:#FF3B30; }
+.tl-inf { color:rgba(0,229,255,.7); }
+.tl-dim { color:rgba(200,190,220,.25); }
+.tl-war { color:var(--orange); }
+.prompt { color:var(--magenta); margin-right:6px; }
+
+/* ════════════════════════════════════════
+   PROGRESS
+════════════════════════════════════════ */
+.prog-wrap { margin:14px 0; }
+.prog-label {
+  display:flex; justify-content:space-between;
+  font-family:var(--font-hud); font-size:13px;
+  color:rgba(224,64,251,.5); margin-bottom:5px;
+}
+.prog-track { height:2px; background:rgba(224,64,251,.1); }
+.prog-fill {
+  height:100%;
+  background:linear-gradient(90deg,var(--magenta),var(--orange));
+  box-shadow:0 0 8px rgba(255,107,0,.6);
+  transition:width .5s cubic-bezier(.4,0,.2,1);
+}
+
+/* ════════════════════════════════════════
+   LOADING BAR
+════════════════════════════════════════ */
+.loader {
+  height:2px;
+  background:linear-gradient(90deg,transparent,var(--magenta),var(--orange),var(--magenta),transparent);
+  background-size:300% 100%;
+  animation:lshift .7s linear infinite;
+}
+@keyframes lshift { from{background-position:100% 0} to{background-position:-100% 0} }
+
+/* ════════════════════════════════════════
+   TABLE
+════════════════════════════════════════ */
+.ct { border-collapse:collapse; width:100%; font-family:var(--font-hud); font-size:14px; }
+.ct th { background:rgba(224,64,251,.07); color:var(--magenta); padding:7px 12px; border:1px solid rgba(224,64,251,.15); font-size:11px; letter-spacing:1.5px; text-transform:uppercase; }
+.ct td { padding:7px 12px; border:1px solid rgba(224,64,251,.08); text-align:center; color:rgba(220,210,235,.8); transition:background .15s; }
+.ct tr:hover td { background:rgba(224,64,251,.04); }
+.ct td.hi-or { color:var(--orange); font-weight:600; }
+.ct td.hi-gr { color:var(--green);  background:rgba(57,255,20,.04); }
+.ct td.hi-mg { color:var(--magenta); }
+.ct td.muted { color:rgba(200,190,220,.3); }
+
+/* ════════════════════════════════════════
+   CHART
+════════════════════════════════════════ */
+.chart-box { position:relative; height:300px; margin-top:8px; }
+
+/* ════════════════════════════════════════
+   CONSTRAINT ROW
+════════════════════════════════════════ */
+.con-row {
+  display:grid; gap:6px; align-items:center;
+  background:rgba(0,0,0,.35);
+  border:1px solid rgba(224,64,251,.1);
+  padding:10px 12px; margin-bottom:8px;
+  position:relative;
+}
+.con-row::before {
+  content:attr(data-n);
+  position:absolute; top:3px; left:5px;
+  font-family:var(--font-hud); font-size:11px;
+  color:rgba(224,64,251,.35); letter-spacing:1px;
+}
+.op-sym {
+  font-family:var(--font-hud); font-size:16px;
+  color:var(--pink); text-align:center;
+}
+.mini-in {
+  background:rgba(0,0,0,.6);
+  border:1px solid rgba(224,64,251,.18);
+  color:var(--orange);
+  font-family:var(--font-hud); font-size:15px;
+  padding:7px 8px; outline:none; width:100%;
+  transition:border-color .2s;
+}
+.mini-in:focus { border-color:var(--magenta); }
+.mini-select {
+  background:rgba(0,0,0,.6);
+  border:1px solid rgba(224,64,251,.18);
+  color:var(--pink);
+  font-family:var(--font-hud); font-size:16px;
+  padding:7px 6px; outline:none; width:100%;
+}
+.mini-select option { background:var(--bg2); }
+
+/* ════════════════════════════════════════
+   HIDDEN / SHOW
+════════════════════════════════════════ */
+.hidden { display:none !important; }
+.flip-in { animation:flipIn .3s ease both; }
+@keyframes flipIn { from{opacity:0;transform:scaleY(.85)} to{opacity:1;transform:scaleY(1)} }
+
+/* ════════════════════════════════════════
+   STEP ITEM
+════════════════════════════════════════ */
+.step-item { display:flex; gap:12px; margin-bottom:14px; }
+.step-num {
+  width:28px; height:28px; border-radius:0;
+  border:1px solid var(--magenta);
+  display:flex; align-items:center; justify-content:center;
+  font-family:var(--font-head); font-size:11px;
+  color:var(--magenta); flex-shrink:0;
+  transform:rotate(45deg);
+}
+.step-num span { transform:rotate(-45deg); }
+.step-body { flex:1; padding-top:4px; }
+.step-title { font-size:13px; font-weight:600; color:var(--orange); margin-bottom:4px; }
+.step-desc { font-size:12px; color:var(--dim); line-height:1.65; }
+
+/* ════════════════════════════════════════
+   THEORY PANELS
+════════════════════════════════════════ */
+.theory-section { margin-bottom:20px; }
+.theory-title {
+  font-family:var(--font-head); font-size:12px; font-weight:700;
+  letter-spacing:2px; color:var(--magenta);
+  text-transform:uppercase; margin-bottom:10px;
+  padding-bottom:6px;
+  border-bottom:1px solid rgba(224,64,251,.2);
+}
+
+/* ════════════════════════════════════════
+   CHIP
+════════════════════════════════════════ */
+.chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+.chip {
+  font-family:var(--font-hud); font-size:13px;
+  padding:5px 12px;
+  border:1px solid rgba(255,107,0,.25);
+  color:rgba(255,107,0,.7);
+  cursor:pointer;
+  transition:all .15s;
+  background:rgba(0,0,0,.3);
+}
+.chip:hover { border-color:var(--orange); color:var(--orange); background:rgba(255,107,0,.07); }
+
+/* ════════════════════════════════════════
+   GD ANIMATION INDICATOR
+════════════════════════════════════════ */
+.gd-step-indicator {
+  display:flex; gap:4px; flex-wrap:wrap; margin-top:8px;
+}
+.gd-dot {
+  width:6px; height:6px; border-radius:0;
+  background:rgba(224,64,251,.2);
+  transform:rotate(45deg);
+  transition:all .2s;
+}
+.gd-dot.active { background:var(--orange); box-shadow:var(--glow-or); }
+.gd-dot.done   { background:var(--green); }
+</style>
+</head>
+<body>
+
+<!-- Decorative blobs -->
+<div class="glow-blob tl"></div>
+<div class="glow-blob br"></div>
+<div class="glow-blob mid"></div>
+
+<div class="page">
+
+<!-- ══════════════════════════════════════
+     HEADER
+══════════════════════════════════════ -->
+<header>
+  <div class="hdr-eyebrow">INVESTIGACIÓN DE OPERACIONES — MÓDULO 05</div>
+  <h1>CORPUS<em>//</em>CONVEX</h1>
+  <div class="hdr-sub">CONVEX_PROGRAMMING_ENGINE &gt; v3.0.77 &gt; NIGHT CITY INSTITUTE OF TECHNOLOGY</div>
+  <div class="status-strip">
+    <div class="pulse-dot"></div>
+    <span>SISTEMA EN LÍNEA</span>
+    <span>|</span>
+    <span>MÉTODO: DESCENSO_GRADIENTE + KKT</span>
+    <span>|</span>
+    <span>PRECISION: 1e-7</span>
+  </div>
+</header>
+
+<!-- ══════════════════════════════════════
+     MODE TABS
+══════════════════════════════════════ -->
+<div class="mode-bar">
+  <button class="mode-btn active" onclick="setMode('uncon')" id="tab-uncon">
+    <span class="mode-label">∅</span>SIN RESTRICCIONES
+  </button>
+  <button class="mode-btn" onclick="setMode('one')" id="tab-one">
+    <span class="mode-label">⑴</span>1 RESTRICCIÓN
+  </button>
+  <button class="mode-btn" onclick="setMode('multi')" id="tab-multi">
+    <span class="mode-label">⑶</span>VARIAS RESTRICCIONES
+  </button>
+</div>
+
+<!-- ══════════════════════════════════════
+     PANEL — GLOBAL THEORY (collapsible top)
+══════════════════════════════════════ -->
+<div class="panel full" id="theoryPanel" style="margin-bottom:18px;animation-delay:.02s">
+  <div class="ph" style="cursor:pointer" onclick="toggleTheory()">
+    <div class="ph-diamond"></div>
+    <div class="ph-title">BASE TEÓRICA — PROGRAMACIÓN CONVEXA</div>
+    <div class="ph-right"><span class="badge b-mg" id="theoryToggle">▼ EXPANDIR</span></div>
+  </div>
+  <div id="theoryBody" class="hidden">
+    <div class="pb">
+      <div class="grid g2">
+        <div>
+          <div class="theory-section">
+            <div class="theory-title">¿Qué es la Programación Convexa?</div>
+            <div style="font-size:13px;color:var(--dim);line-height:1.7">
+              La optimización convexa es un subcampo de la optimización matemática que se ocupa del problema de minimizar una función convexa sobre un conjunto convexo. Es la clase más favorable de problemas de optimización porque <strong style="color:var(--orange)">todo óptimo local es también un óptimo global</strong>.
+            </div>
+            <div class="formula" style="margin-top:12px">
+              Min f(x)<br>
+              s.a. gᵢ(x) ≤ 0, i=1,...,m<br>
+              &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;hⱼ(x) = 0, j=1,...,p
+            </div>
+            <div class="info info-or" style="margin-top:8px;font-size:12px">
+              <strong>Condición:</strong> f(x) convexa, gᵢ(x) convexas, hⱼ(x) afines → problema convexo.
+            </div>
+          </div>
+          <div class="theory-section">
+            <div class="theory-title">Convexidad de una función</div>
+            <div style="font-size:13px;color:var(--dim);line-height:1.7">
+              Una función f es convexa si y solo si para todo x ∈ S, la Hessiana H(x) es una matriz semidefinida positiva.
+            </div>
+            <div class="formula">
+              f convexa ⟺ H(x) ≽ 0 (semidefinida positiva)<br>
+              f estrictamente convexa ⟺ H(x) ≻ 0
+            </div>
+            <div style="font-size:12px;color:var(--dim);margin-top:8px">
+              Para 2 variables: H es SDP si <strong style="color:var(--cyan)">H₁₁ > 0</strong> y <strong style="color:var(--cyan)">det(H) > 0</strong>.
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="theory-section">
+            <div class="theory-title">Condiciones KKT — caso convexo</div>
+            <div style="font-size:13px;color:var(--dim);line-height:1.7">
+              Si f(x) es una función convexa y diferenciable, y g₁,...,gₘ también lo son, y se satisfacen las condiciones de regularidad, entonces x̄ es una solución óptima si y solo si se satisfacen todas las condiciones KKT.
+            </div>
+            <div class="formula" style="font-size:14px">
+              ∇f(x*) + Σᵢμᵢ∇gᵢ(x*) = 0 &nbsp; [estacionaridad]<br>
+              gᵢ(x*) ≤ 0 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;[factibilidad]<br>
+              μᵢ ≥ 0 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;[dual]<br>
+              μᵢ · gᵢ(x*) = 0 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;[complementariedad]
+            </div>
+          </div>
+          <div class="theory-section">
+            <div class="theory-title">Métodos de solución</div>
+            <div class="step-item">
+              <div class="step-num"><span>1</span></div>
+              <div class="step-body"><div class="step-title">Sin restricciones → ∇f(x*) = 0</div><div class="step-desc">Se iguala el gradiente a cero. Numéricamente: Descenso de Gradiente o Newton-Raphson.</div></div>
+            </div>
+            <div class="step-item">
+              <div class="step-num"><span>2</span></div>
+              <div class="step-body"><div class="step-title">1 restricción → Lagrange + KKT</div><div class="step-desc">Multiplicadores de Lagrange; si la restricción es de desigualdad se verifican los casos activa/inactiva.</div></div>
+            </div>
+            <div class="step-item">
+              <div class="step-num"><span>3</span></div>
+              <div class="step-body"><div class="step-title">Varias restricciones → KKT sistema</div><div class="step-desc">Sistema KKT completo. Condición de Slater garantiza calificación de restricciones.</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     MODE: SIN RESTRICCIONES
+══════════════════════════════════════ -->
+<div id="mode-uncon">
+<div class="grid g2">
+
+  <!-- Input -->
+  <div class="panel" style="animation-delay:.06s">
+    <div class="ph"><div class="ph-diamond"></div><div class="ph-title">FUNCIÓN OBJETIVO</div><div class="ph-right"><span class="badge b-cy">SIN RESTRICCIONES</span></div></div>
+    <div class="pb">
+      <div class="info info-cy" style="margin-bottom:14px">
+        Min f(x₁,x₂). Usa <code style="color:var(--orange)">x1</code> y <code style="color:var(--orange)">x2</code> en la expresión.
+        La función debe ser convexa (Hessiana SDP).
+      </div>
+      <div class="field">
+        <label>f(x₁, x₂) =</label>
+        <input type="text" id="u_func" value="x1*x1 - 4*x1 + x2*x2 - 6*x2 + 13"
+          placeholder="ej: x1*x1 + x2*x2 - 4*x1">
+      </div>
+      <div class="field">
+        <label>PUNTO INICIAL x₁⁰</label>
+        <input type="number" id="u_x1_0" value="3" step="0.5">
+      </div>
+      <div class="field">
+        <label>PUNTO INICIAL x₂⁰</label>
+        <input type="number" id="u_x2_0" value="4" step="0.5">
+      </div>
+      <div class="div-line"><span>EJEMPLOS RÁPIDOS</span></div>
+      <div class="chips">
+        <div class="chip" onclick="loadU(0)">x₁²−4x₁+x₂²−6x₂+13</div>
+        <div class="chip" onclick="loadU(1)">2x₁²+x₂²−2x₁x₂−4x₁</div>
+        <div class="chip" onclick="loadU(2)">(x₁−1)²+(x₂−2)²</div>
+        <div class="chip" onclick="loadU(3)">x₁²+4x₂²+2x₁x₂−8x₂</div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-or" onclick="solveUncon()">▶ RESOLVER</button>
+        <button class="btn btn-mg" onclick="resetU()">⟳ RESET</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings + output -->
+  <div class="panel" style="animation-delay:.1s">
+    <div class="ph"><div class="ph-diamond"></div><div class="ph-title">CONFIGURACIÓN GD</div></div>
+    <div class="pb">
+      <div class="field">
+        <label>TASA DE APRENDIZAJE α: <span id="u_lr_val" style="color:var(--orange)">0.10</span></label>
+        <input type="range" id="u_lr" min="0.01" max="0.5" step="0.01" value="0.1"
+          oninput="document.getElementById('u_lr_val').textContent=parseFloat(this.value).toFixed(2)">
+      </div>
+      <div class="field">
+        <label>MÁXIMO DE ITERACIONES</label>
+        <input type="number" id="u_maxiter" value="300" min="10" max="5000">
+      </div>
+      <div class="field">
+        <label>TOLERANCIA (convergencia)</label>
+        <input type="text" id="u_tol" value="1e-7">
+      </div>
+      <div id="u_loaderWrap" class="hidden" style="margin:10px 0"><div class="loader"></div></div>
+      <div class="prog-wrap">
+        <div class="prog-label"><span id="u_prog_lbl">ESPERANDO...</span><span id="u_prog_pct">0%</span></div>
+        <div class="prog-track"><div class="prog-fill" id="u_prog_fill" style="width:0"></div></div>
+      </div>
+      <div id="u_gd_dots" class="gd-step-indicator"></div>
+    </div>
+  </div>
+
+</div><!-- /grid -->
+
+<!-- Log -->
+<div class="panel full" style="margin-top:18px;animation-delay:.14s">
+  <div class="ph"><div class="ph-diamond"></div><div class="ph-title">TERMINAL</div></div>
+  <div class="pb"><div class="terminal" id="u_log">
+    <span class="tl tl-inf"><span class="prompt">></span> CORPUS//UNCON listo. Ingresa f(x₁,x₂) y ejecuta.</span>
+  </div></div>
+</div>
+
+<!-- Results -->
+<div id="u_results" class="hidden" style="margin-top:18px">
+  <div class="panel full flip-in">
+    <div class="ph"><div class="ph-diamond"></div><div class="ph-title">RESULTADOS — SIN RESTRICCIONES</div><div class="ph-right" id="u_status_badge"></div></div>
+    <div class="pb">
+      <div class="result-wrap"><div class="metric-grid" id="u_metrics"></div></div>
+      <div class="div-line" style="margin-top:20px"><span>TABLA DE ITERACIONES (últimas 10)</span></div>
+      <div style="overflow-x:auto"><table class="ct" id="u_iter_table"></table></div>
+      <div class="div-line"><span>VERIFICACIÓN DE CONVEXIDAD — HESSIANA</span></div>
+      <div id="u_hessian_info"></div>
+      <div class="div-line"><span>VISUALIZACIÓN f(x₁,x₂) — CURVAS DE NIVEL</span></div>
+      <div class="chart-box"><canvas id="u_chart"></canvas></div>
+    </div>
+  </div>
+</div>
+</div><!-- /mode-uncon -->
+
+<!-- ══════════════════════════════════════
+     MODE: 1 RESTRICCIÓN
+══════════════════════════════════════ -->
+<div id="mode-one" class="hidden">
+<div class="grid g2">
+
+  <div class="panel" style="animation-delay:.06s">
+    <div class="ph"><div class="ph-diamond"></div><div class="ph-title">PROBLEMA CON 1 RESTRICCIÓN</div></div>
+    <div class="pb">
+      <div class="info info-mg" style="margin-bottom:12px">
+        KKT: Min f(x₁,x₂) s.a. g(x₁,x₂) ≤ 0 (o = 0). Usa <code style="color:var(--orange)">x1, x2</code>.
+      </div>
+      <div class="field">
+        <label>f(x₁,x₂) — FUNCIÓN OBJETIVO</label>
+        <input type="text" id="o_func" value="(x1-3)*(x1-3) + (x2-4)*(x2-4)"
+          placeholder="función objetivo convexa">
+      </div>
+      <div class="field">
+        <label>g(x₁,x₂) — RESTRICCIÓN (≤ 0 o = 0)</label>
+        <input type="text" id="o_con" value="x1 + x2 - 4"
+          placeholder="ej: x1 + x2 - 5 (equivale a x1+x2 ≤ 5)">
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label>TIPO DE RESTRICCIÓN</label>
+          <select id="o_type">
+            <option value="leq">g(x) ≤ 0</option>
+            <option value="eq">g(x) = 0</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>x₁⁰ INICIO</label>
+          <input type="number" id="o_x1_0" value="1" step="0.5">
+        </div>
+      </div>
+      <div class="field">
+        <label>x₂⁰ INICIO</label>
+        <input type="number" id="o_x2_0" value="1" step="0.5">
+      </div>
+      <div class="div-line"><span>EJEMPLOS</span></div>
+      <div class="chips">
+        <div class="chip" onclick="loadO(0)">(x₁−3)²+(x₂−4)², g=x₁+x₂−4≤0</div>
+        <div class="chip" onclick="loadO(1)">x₁²+x₂², g=x₁+2x₂−4=0</div>
+        <div class="chip" onclick="loadO(2)">2x₁²+x₂²−4x₁, g=x₁²+x₂²−9≤0</div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-or" onclick="solveOne()">▶ RESOLVER KKT</button>
+        <button class="btn btn-mg" onclick="resetO()">⟳ RESET</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" style="animation-delay:.1s">
+    <div class="ph"><div class="ph-diamond"></div><div class="ph-title">PROCESO KKT</div></div>
+    <div class="pb">
+      <div class="formula" style="font-size:14px">
+        Lagrangiano:<br>
+        L = f(x) + μ·g(x)<br><br>
+        Condiciones KKT:<br>
+        ∂L/∂x₁ = 0 → ∂f/∂x₁ + μ·∂g/∂x₁ = 0<br>
+        ∂L/∂x₂ = 0 → ∂f/∂x₂ + μ·∂g/∂x₂ = 0<br>
+        μ ≥ 0 (si desigualdad)<br>
+        μ·g(x) = 0 (holgura complementaria)
+      </div>
+      <div id="o_loaderWrap" class="hidden"><div class="loader"></div></div>
+      <div class="prog-wrap">
+        <div class="prog-label"><span id="o_prog_lbl">ESPERANDO...</span><span id="o_prog_pct">0%</span></div>
+        <div class="prog-track"><div class="prog-fill" id="o_prog_fill" style="width:0"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="panel full" style="margin-top:18px;animation-delay:.14s">
+  <div class="ph"><div class="ph-diamond"></div><div class="ph-title">TERMINAL</div></div>
+  <div class="pb"><div class="terminal" id="o_log">
+    <span class="tl tl-inf"><span class="prompt">></span> CORPUS//ONE_CON listo.</span>
+  </div></div>
+</div>
+
+<div id="o_results" class="hidden" style="margin-top:18px">
+  <div class="panel full flip-in">
+    <div class="ph"><div class="ph-diamond"></div><div class="ph-title">RESULTADOS — 1 RESTRICCIÓN (KKT)</div><div class="ph-right" id="o_status_badge"></div></div>
+    <div class="pb">
+      <div class="result-wrap"><div class="metric-grid" id="o_metrics"></div></div>
+      <div class="div-line" style="margin-top:20px"><span>CONDICIONES KKT VERIFICADAS</span></div>
+      <div id="o_kkt_check"></div>
+      <div class="div-line"><span>VISUALIZACIÓN — CURVAS DE NIVEL + RESTRICCIÓN</span></div>
+      <div class="chart-box"><canvas id="o_chart"></canvas></div>
+    </div>
+  </div>
+</div>
+</div><!-- /mode-one -->
+
+<!-- ══════════════════════════════════════
+     MODE: VARIAS RESTRICCIONES
+══════════════════════════════════════ -->
+<div id="mode-multi" class="hidden">
+<div class="grid g2">
+
+  <div class="panel" style="animation-delay:.06s">
+    <div class="ph"><div class="ph-diamond"></div><div class="ph-title">PROBLEMA MULTI-RESTRICCIÓN</div></div>
+    <div class="pb">
+      <div class="info info-cy" style="margin-bottom:12px">
+        Min f(x₁,x₂) sujeto a múltiples restricciones. Usa <code style="color:var(--orange)">x1, x2</code>.
+      </div>
+      <div class="field">
+        <label>f(x₁,x₂) — FUNCIÓN OBJETIVO</label>
+        <input type="text" id="m_func" value="x1*x1 + x2*x2 - 4*x1 - 6*x2"
+          placeholder="función convexa">
+      </div>
+      <div class="field">
+        <label>x₁⁰, x₂⁰ — PUNTO INICIAL</label>
+        <div class="row2">
+          <input type="number" id="m_x1_0" value="0" step="0.5" placeholder="x₁⁰">
+          <input type="number" id="m_x2_0" value="0" step="0.5" placeholder="x₂⁰">
+        </div>
+      </div>
+      <div class="div-line"><span>RESTRICCIONES gᵢ(x) ≤ 0 o = 0</span></div>
+      <div id="m_con_list"></div>
+      <div class="btn-row" style="margin-top:10px">
+        <button class="btn btn-mg btn-sm" onclick="addMCon()">+ AGREGAR</button>
+        <button class="btn btn-cy btn-sm" onclick="clearMCon()">✕ LIMPIAR</button>
+      </div>
+      <div class="div-line"><span>EJEMPLOS CARGABLES</span></div>
+      <div class="chips">
+        <div class="chip" onclick="loadM(0)">Ejemplo 1 — 2 restricciones ≤</div>
+        <div class="chip" onclick="loadM(1)">Ejemplo 2 — igualdad + desigualdad</div>
+        <div class="chip" onclick="loadM(2)">Ejemplo 3 — 3 restricciones</div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-or" onclick="solveMulti()">▶ RESOLVER KKT MULTI</button>
+        <button class="btn btn-mg" onclick="resetM()">⟳ RESET</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" style="animation-delay:.1s">
+    <div class="ph"><div class="ph-diamond"></div><div class="ph-title">ALGORITMO — GRADIENTE PROYECTADO</div></div>
+    <div class="pb">
+      <div class="formula" style="font-size:13px">
+        Condición de Slater: si ∃x̂ con gᵢ(x̂) &lt; 0 ∀i,<br>
+        las KKT son necesarias y suficientes.<br><br>
+        Lagrangiano:<br>
+        L = f(x) + Σᵢ μᵢ·gᵢ(x)<br><br>
+        ∇ₓL = ∇f(x*) + Σᵢ μᵢ·∇gᵢ(x*) = 0<br>
+        μᵢ·gᵢ(x*) = 0 ∀i<br>
+        μᵢ ≥ 0 ∀i (desigualdades)
+      </div>
+      <div class="div-line"><span>CONFIG SOLVER</span></div>
+      <div class="row2">
+        <div class="field">
+          <label>TASA α</label>
+          <input type="number" id="m_lr" value="0.05" step="0.01" min="0.001">
+        </div>
+        <div class="field">
+          <label>ITERACIONES MÁX</label>
+          <input type="number" id="m_maxiter" value="2000">
+        </div>
+      </div>
+      <div id="m_loaderWrap" class="hidden"><div class="loader"></div></div>
+      <div class="prog-wrap">
+        <div class="prog-label"><span id="m_prog_lbl">ESPERANDO...</span><span id="m_prog_pct">0%</span></div>
+        <div class="prog-track"><div class="prog-fill" id="m_prog_fill" style="width:0"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="panel full" style="margin-top:18px;animation-delay:.14s">
+  <div class="ph"><div class="ph-diamond"></div><div class="ph-title">TERMINAL</div></div>
+  <div class="pb"><div class="terminal" id="m_log">
+    <span class="tl tl-inf"><span class="prompt">></span> CORPUS//MULTI listo.</span>
+  </div></div>
+</div>
+
+<div id="m_results" class="hidden" style="margin-top:18px">
+  <div class="panel full flip-in">
+    <div class="ph"><div class="ph-diamond"></div><div class="ph-title">RESULTADOS — MULTI-RESTRICCIÓN</div><div class="ph-right" id="m_status_badge"></div></div>
+    <div class="pb">
+      <div class="result-wrap"><div class="metric-grid" id="m_metrics"></div></div>
+      <div class="div-line" style="margin-top:20px"><span>CONDICIONES KKT — TODAS LAS RESTRICCIONES</span></div>
+      <div id="m_kkt_check"></div>
+      <div class="div-line"><span>TABLA ITERACIONES (últimas 10)</span></div>
+      <div style="overflow-x:auto"><table class="ct" id="m_iter_table"></table></div>
+      <div class="div-line"><span>VISUALIZACIÓN — REGIÓN FACTIBLE</span></div>
+      <div class="chart-box"><canvas id="m_chart"></canvas></div>
+    </div>
+  </div>
+</div>
+</div><!-- /mode-multi -->
+
+</div><!-- /page -->
+
+<script>
+/* ══════════════════════════════════════════════════
+   UTILITIES
+══════════════════════════════════════════════════ */
+const delay = ms => new Promise(r=>setTimeout(r,ms));
+const h     = 1e-6; // finite diff step
+
+function safeEval(expr, x1, x2) {
+  try { return Function('x1','x2','return ' + expr)(x1, x2); }
+  catch(e) { return NaN; }
+}
+
+// Numerical gradient
+function grad(expr, x1, x2) {
+  return [
+    (safeEval(expr, x1+h, x2) - safeEval(expr, x1-h, x2)) / (2*h),
+    (safeEval(expr, x1, x2+h) - safeEval(expr, x1, x2-h)) / (2*h)
+  ];
+}
+
+// Numerical Hessian
+function hessian(expr, x1, x2) {
+  const fpp = safeEval(expr,x1+h,x2+h), fpm = safeEval(expr,x1+h,x2-h);
+  const fmp = safeEval(expr,x1-h,x2+h), fmm = safeEval(expr,x1-h,x2-h);
+  const fxx = (safeEval(expr,x1+h,x2) - 2*safeEval(expr,x1,x2) + safeEval(expr,x1-h,x2)) / (h*h);
+  const fyy = (safeEval(expr,x1,x2+h) - 2*safeEval(expr,x1,x2) + safeEval(expr,x1,x2-h)) / (h*h);
+  const fxy = (fpp - fpm - fmp + fmm) / (4*h*h);
+  return { fxx, fxy, fyy };
+}
+
+function prog(id, pct, lbl) {
+  document.getElementById(id+'_fill').style.width = pct+'%';
+  document.getElementById(id+'_pct').textContent  = pct+'%';
+  document.getElementById(id+'_lbl').textContent  = lbl;
+}
+
+function logLine(id, cls, msg) {
+  const el = document.getElementById(id);
+  const ts = new Date().toLocaleTimeString('es-MX',{hour12:false});
+  const sp = document.createElement('span');
+  sp.className = `tl ${cls}`;
+  sp.innerHTML = `<span class="prompt">[${ts}]</span> ${msg}`;
+  el.appendChild(sp);
+  el.scrollTop = el.scrollHeight;
+}
+function clearLog(id) { document.getElementById(id).innerHTML=''; }
+
+function metricHTML(val, label, color='') {
+  return `<div class="metric"><div class="metric-v" style="${color?'color:'+color+';text-shadow:0 0 10px '+color:''}">${val}</div><div class="metric-l">${label}</div></div>`;
+}
+
+/* ══════════════════════════════════════════════════
+   TABS
+══════════════════════════════════════════════════ */
+function setMode(m) {
+  ['uncon','one','multi'].forEach(id => {
+    document.getElementById('mode-'+id).classList.toggle('hidden', id!==m);
+    document.getElementById('tab-'+id).classList.toggle('active', id===m);
+  });
+}
+
+/* ══════════════════════════════════════════════════
+   THEORY TOGGLE
+══════════════════════════════════════════════════ */
+function toggleTheory() {
+  const b = document.getElementById('theoryBody');
+  const t = document.getElementById('theoryToggle');
+  b.classList.toggle('hidden');
+  t.textContent = b.classList.contains('hidden') ? '▼ EXPANDIR' : '▲ COLAPSAR';
+}
+
+/* ══════════════════════════════════════════════════
+   CHART UTILITIES
+══════════════════════════════════════════════════ */
+let charts = {};
+function destroyChart(id) { if(charts[id]){ charts[id].destroy(); charts[id]=null; } }
+
+function contourData(expr, x1r, x2r, steps=40) {
+  const pts=[];
+  for(let i=0;i<=steps;i++) {
+    for(let j=0;j<=steps;j++) {
+      const x1=x1r[0]+i*(x1r[1]-x1r[0])/steps;
+      const x2=x2r[0]+j*(x2r[1]-x2r[0])/steps;
+      pts.push({x:x1,y:x2,v:safeEval(expr,x1,x2)});
+    }
+  }
+  return pts;
+}
+
+/* ══════════════════════════════════════════════════
+   MODE 1 — UNCONSTRAINED
+══════════════════════════════════════════════════ */
+const U_EXAMPLES = [
+  { func:'x1*x1 - 4*x1 + x2*x2 - 6*x2 + 13', x1:3, x2:4 },
+  { func:'2*x1*x1 + x2*x2 - 2*x1*x2 - 4*x1', x1:3, x2:2 },
+  { func:'(x1-1)*(x1-1) + (x2-2)*(x2-2)',      x1:4, x2:5 },
+  { func:'x1*x1 + 4*x2*x2 + 2*x1*x2 - 8*x2',  x1:1, x2:3 }
+];
+function loadU(i){ const e=U_EXAMPLES[i]; document.getElementById('u_func').value=e.func; document.getElementById('u_x1_0').value=e.x1; document.getElementById('u_x2_0').value=e.x2; }
+
+async function solveUncon() {
+  const func    = document.getElementById('u_func').value.trim();
+  let x1        = +document.getElementById('u_x1_0').value;
+  let x2        = +document.getElementById('u_x2_0').value;
+  const lr      = +document.getElementById('u_lr').value;
+  const maxIter = +document.getElementById('u_maxiter').value;
+  const tol     = +document.getElementById('u_tol').value;
+
+  clearLog('u_log');
+  document.getElementById('u_results').classList.add('hidden');
+  document.getElementById('u_loaderWrap').classList.remove('hidden');
+  prog('u_prog',0,'INICIANDO...');
+
+  // Verify eval
+  if(isNaN(safeEval(func,1,1))){ logLine('u_log','tl-err','ERROR: función inválida.'); document.getElementById('u_loaderWrap').classList.add('hidden'); return; }
+
+  logLine('u_log','tl-inf',`f(x₁,x₂) = ${func}`);
+  logLine('u_log','tl-inf',`Inicio: (${x1}, ${x2})  α=${lr}  maxIter=${maxIter}`);
+
+  // Check Hessian at start
+  const H = hessian(func,x1,x2);
+  const detH = H.fxx*H.fyy - H.fxy*H.fxy;
+  const convex = H.fxx>0 && detH>0;
+  logLine('u_log', convex?'tl-ok':'tl-war',
+    `Hessiana en x⁰: H₁₁=${H.fxx.toFixed(4)}, det(H)=${detH.toFixed(4)} → ${convex?'CONVEXA ✓':'REVISAR CONVEXIDAD ⚠'}`);
+
+  await delay(100);
+
+  // Gradient Descent
+  const history=[];
+  let converged=false;
+  for(let iter=0;iter<maxIter;iter++){
+    const g = grad(func,x1,x2);
+    const gnorm = Math.sqrt(g[0]*g[0]+g[1]*g[1]);
+    const fval  = safeEval(func,x1,x2);
+    history.push({iter,x1,x2,fval,gnorm});
+
+    if(iter%30===0 || iter<5){
+      prog('u_prog', Math.round(iter/maxIter*100), `ITERACIÓN ${iter}...`);
+      logLine('u_log','tl-dim',`Iter ${iter}: x=(${x1.toFixed(5)},${x2.toFixed(5)}) f=${fval.toFixed(6)} |∇f|=${gnorm.toFixed(6)}`);
+      await delay(5);
+    }
+
+    if(gnorm < tol){ converged=true; logLine('u_log','tl-ok',`CONVERGENCIA en iteración ${iter}: |∇f|=${gnorm.toExponential(3)} < ${tol}`); break; }
+    x1 -= lr*g[0];
+    x2 -= lr*g[1];
+  }
+
+  document.getElementById('u_loaderWrap').classList.add('hidden');
+  prog('u_prog',100,'COMPLETADO ✓');
+
+  const fOpt = safeEval(func,x1,x2);
+  logLine('u_log','tl-ok',`ÓPTIMO: x₁*=${x1.toFixed(6)}  x₂*=${x2.toFixed(6)}  f*=${fOpt.toFixed(6)}`);
+
+  // Metrics
+  document.getElementById('u_status_badge').innerHTML = `<span class="badge ${converged?'b-gr':'b-or'}">${converged?'✓ CONVERGIDO':'MÁXITER ALCANZADO'}</span>`;
+  document.getElementById('u_metrics').innerHTML =
+    metricHTML(fOpt.toFixed(6),'f* ÓPTIMO') +
+    metricHTML(x1.toFixed(5),'x₁*') +
+    metricHTML(x2.toFixed(5),'x₂*') +
+    metricHTML(history.length,'ITERACIONES','') +
+    metricHTML(history[history.length-1].gnorm.toExponential(2),'|∇f|FINAL',converged?'var(--green)':'var(--orange)');
+
+  // Iteration table (last 10)
+  const last10 = history.slice(-10);
+  let tbl=`<thead><tr><th>ITER</th><th>x₁</th><th>x₂</th><th>f(x)</th><th>|∇f|</th></tr></thead><tbody>`;
+  last10.forEach((r,i)=>{
+    const cls = i===last10.length-1?'hi-gr':'';
+    tbl+=`<tr><td class="${cls}">${r.iter}</td><td class="hi-or">${r.x1.toFixed(5)}</td><td class="hi-or">${r.x2.toFixed(5)}</td><td>${r.fval.toFixed(5)}</td><td class="${r.gnorm<1e-4?'hi-gr':''}">${r.gnorm.toExponential(3)}</td></tr>`;
+  });
+  tbl+='</tbody>';
+  document.getElementById('u_iter_table').innerHTML=tbl;
+
+  // Hessian info
+  const Hopt = hessian(func,x1,x2);
+  const dOpt = Hopt.fxx*Hopt.fyy-Hopt.fxy*Hopt.fxy;
+  document.getElementById('u_hessian_info').innerHTML =
+    `<div class="formula" style="font-size:14px">
+      H(x*) = | ${Hopt.fxx.toFixed(4)} &nbsp; ${Hopt.fxy.toFixed(4)} |<br>
+      &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | ${Hopt.fxy.toFixed(4)} &nbsp; ${Hopt.fyy.toFixed(4)} |<br><br>
+      H₁₁ = ${Hopt.fxx.toFixed(4)} &nbsp; det(H) = ${dOpt.toFixed(4)}
+    </div>
+    <div class="info ${Hopt.fxx>0&&dOpt>0?'info-gr':'info-or'}">
+      ${Hopt.fxx>0&&dOpt>0?'✓ Hessiana definida positiva → punto es MÍNIMO GLOBAL':'⚠ Verificar convexidad en punto óptimo'}
+    </div>`;
+
+  // Chart
+  document.getElementById('u_results').classList.remove('hidden');
+  destroyChart('u');
+  renderContourChart('u_chart','u', func, x1, x2, history);
+}
+
+function renderContourChart(canvasId, key, func, xOpt, yOpt, history) {
+  const margin = 3;
+  const cx = xOpt||0, cy = yOpt||0;
+  const x1r=[cx-margin, cx+margin], x2r=[cy-margin, cy+margin];
+  const steps=25;
+
+  // Build scatter contour approximate
+  const xgrid=[], ygrid=[], vals=[];
+  for(let i=0;i<=steps;i++) for(let j=0;j<=steps;j++){
+    const px=x1r[0]+i*(x1r[1]-x1r[0])/steps;
+    const py=x2r[0]+j*(x2r[1]-x2r[0])/steps;
+    xgrid.push(px); ygrid.push(py); vals.push(safeEval(func,px,py));
+  }
+  const fmin=Math.min(...vals.filter(v=>!isNaN(v)&&isFinite(v)));
+  const fmax=Math.max(...vals.filter(v=>!isNaN(v)&&isFinite(v)));
+  const range=fmax-fmin||1;
+
+  // Contour via colored scatter
+  const scatter=[];
+  for(let k=0;k<xgrid.length;k++) scatter.push({x:xgrid[k],y:ygrid[k],v:(vals[k]-fmin)/range});
+
+  // GD path (last 40)
+  const path = (history||[]).slice(-40).map(r=>({x:r.x1,y:r.x2}));
+
+  const ctx=document.getElementById(canvasId).getContext('2d');
+  charts[key]=new Chart(ctx,{
+    data:{
+      datasets:[
+        { type:'scatter', label:'Paisaje f(x₁,x₂)', data:scatter.map(p=>({x:p.x,y:p.y})),
+          backgroundColor:scatter.map(p=>{
+            const v=p.v; const r=Math.round(224*v+57*(1-v)); const g=Math.round(64*v+255*(1-v)); const b=Math.round(251*v+20*(1-v));
+            return `rgba(${r},${g},${b},0.4)`;
+          }), pointRadius:5, borderWidth:0 },
+        { type:'line', label:'Trayectoria GD', data:path, borderColor:'rgba(0,229,255,0.7)',
+          borderWidth:1.5, pointRadius:2, pointBackgroundColor:'rgba(0,229,255,0.5)', fill:false, tension:.3 },
+        { type:'scatter', label:'x* óptimo', data:[{x:xOpt,y:yOpt}],
+          backgroundColor:'#FF6B00', borderColor:'#FF6B00', pointRadius:10, pointStyle:'crossRot', borderWidth:3 }
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{ labels:{ color:'rgba(220,210,235,.7)', font:{size:11,family:'VT323'}, boxWidth:12 } } },
+      scales:{
+        x:{ type:'linear', min:x1r[0], max:x1r[1], ticks:{color:'rgba(224,64,251,.45)',font:{size:10,family:'VT323'}},
+            grid:{color:'rgba(224,64,251,.06)'}, title:{display:true,text:'x₁',color:'rgba(224,64,251,.5)',font:{size:12}} },
+        y:{ min:x2r[0], max:x2r[1], ticks:{color:'rgba(224,64,251,.45)',font:{size:10,family:'VT323'}},
+            grid:{color:'rgba(224,64,251,.06)'}, title:{display:true,text:'x₂',color:'rgba(224,64,251,.5)',font:{size:12}} }
+      }
+    }
+  });
+}
+
+function resetU(){ clearLog('u_log'); document.getElementById('u_results').classList.add('hidden'); prog('u_prog',0,'ESPERANDO...'); logLine('u_log','tl-inf','Sistema reiniciado.'); }
+
+/* ══════════════════════════════════════════════════
+   MODE 2 — ONE CONSTRAINT  (gradient + penalty / projection)
+══════════════════════════════════════════════════ */
+const O_EXAMPLES=[
+  { func:'(x1-3)*(x1-3)+(x2-4)*(x2-4)', con:'x1+x2-4', type:'leq', x1:0.5, x2:0.5 },
+  { func:'x1*x1+x2*x2', con:'x1+2*x2-4', type:'eq', x1:3, x2:1 },
+  { func:'2*x1*x1+x2*x2-4*x1', con:'x1*x1+x2*x2-9', type:'leq', x1:1, x2:1 }
+];
+function loadO(i){ const e=O_EXAMPLES[i]; document.getElementById('o_func').value=e.func; document.getElementById('o_con').value=e.con; document.getElementById('o_type').value=e.type; document.getElementById('o_x1_0').value=e.x1; document.getElementById('o_x2_0').value=e.x2; }
+
+async function solveOne() {
+  const func = document.getElementById('o_func').value.trim();
+  const con  = document.getElementById('o_con').value.trim();
+  const type = document.getElementById('o_type').value;
+  let x1 = +document.getElementById('o_x1_0').value;
+  let x2 = +document.getElementById('o_x2_0').value;
+  const lr=0.05, maxIter=3000, tol=1e-7;
+  const penalty=1000;
+
+  clearLog('o_log');
+  document.getElementById('o_results').classList.add('hidden');
+  document.getElementById('o_loaderWrap').classList.remove('hidden');
+  prog('o_prog',0,'INICIANDO...');
+
+  logLine('o_log','tl-inf',`f = ${func}`);
+  logLine('o_log','tl-inf',`g(x) ${type==='leq'?'≤ 0':'= 0'}: ${con}`);
+
+  await delay(80);
+
+  // Augmented Lagrangian / Penalty method
+  // P(x) = f(x) + penalty * max(0, g(x))^2   [for <=]
+  // P(x) = f(x) + penalty * g(x)^2            [for =]
+  function augF(a,b){
+    const fv=safeEval(func,a,b), gv=safeEval(con,a,b);
+    if(type==='eq') return fv + penalty*gv*gv;
+    return fv + penalty*Math.max(0,gv)**2;
+  }
+
+  const history=[];
+  let converged=false;
+  for(let iter=0;iter<maxIter;iter++){
+    const g=[
+      (augF(x1+h,x2)-augF(x1-h,x2))/(2*h),
+      (augF(x1,x2+h)-augF(x1,x2-h))/(2*h)
+    ];
+    const gnorm=Math.sqrt(g[0]*g[0]+g[1]*g[1]);
+    history.push({iter,x1,x2,fval:safeEval(func,x1,x2),gcon:safeEval(con,x1,x2),gnorm});
+    if(iter%50===0){prog('o_prog',Math.round(iter/maxIter*100),`ITERACIÓN ${iter}`);await delay(3);}
+    if(gnorm<tol){converged=true;break;}
+    x1-=lr*g[0]; x2-=lr*g[1];
+  }
+
+  document.getElementById('o_loaderWrap').classList.add('hidden');
+  prog('o_prog',100,'COMPLETADO ✓');
+
+  const fOpt=safeEval(func,x1,x2), gOpt=safeEval(con,x1,x2);
+  logLine('o_log','tl-ok',`ÓPTIMO: x₁*=${x1.toFixed(6)} x₂*=${x2.toFixed(6)} f*=${fOpt.toFixed(6)}`);
+  logLine('o_log','tl-inf',`g(x*) = ${gOpt.toFixed(6)} ${type==='leq'?'(≤ 0)':'(= 0)'}`);
+
+  // Compute mu via KKT
+  const gf=grad(func,x1,x2), gc=grad(con,x1,x2);
+  let mu=0;
+  if(Math.abs(gc[0])>1e-8) mu=-gf[0]/gc[0];
+  else if(Math.abs(gc[1])>1e-8) mu=-gf[1]/gc[1];
+  logLine('o_log','tl-inf',`Multiplicador KKT μ* ≈ ${mu.toFixed(6)}`);
+
+  // KKT checks
+  const kkt1=Math.abs(gf[0]+mu*gc[0]), kkt2=Math.abs(gf[1]+mu*gc[1]);
+  const active = Math.abs(gOpt)<1e-4;
+  const muOk   = type==='eq'||mu>=-1e-4;
+  const comp   = type==='eq'||Math.abs(mu*gOpt)<1e-4;
+
+  document.getElementById('o_status_badge').innerHTML=`<span class="badge ${converged&&muOk?'b-gr':'b-or'}">${converged&&muOk?'✓ KKT VÁLIDO':'⚠ REVISAR'}</span>`;
+
+  document.getElementById('o_metrics').innerHTML=
+    metricHTML(fOpt.toFixed(5),'f*')+
+    metricHTML(x1.toFixed(5),'x₁*','var(--orange)')+
+    metricHTML(x2.toFixed(5),'x₂*','var(--orange)')+
+    metricHTML(mu.toFixed(5),'μ* KKT')+
+    metricHTML(gOpt.toFixed(5),'g(x*)')+
+    metricHTML(history.length,'ITERACIONES');
+
+  document.getElementById('o_kkt_check').innerHTML=`
+    <div class="info ${kkt1<1e-3?'info-gr':'info-or'}">∂L/∂x₁ = ∂f/∂x₁ + μ·∂g/∂x₁ = ${(gf[0]+mu*gc[0]).toFixed(6)} ${kkt1<1e-3?'≈ 0 ✓':'⚠ No cumple'}</div>
+    <div class="info ${kkt2<1e-3?'info-gr':'info-or'}">∂L/∂x₂ = ∂f/∂x₂ + μ·∂g/∂x₂ = ${(gf[1]+mu*gc[1]).toFixed(6)} ${kkt2<1e-3?'≈ 0 ✓':'⚠ No cumple'}</div>
+    <div class="info ${muOk?'info-gr':'info-red'}">μ* = ${mu.toFixed(6)} ${muOk?'≥ 0 ✓':'< 0 ✗ (revisar planteamiento)'}</div>
+    <div class="info ${active?'info-mg':'info-cy'}">g(x*) = ${gOpt.toFixed(6)} → Restricción ${active?'ACTIVA (μ puede ser > 0)':'INACTIVA → μ = 0 por holgura'}</div>
+    <div class="info ${comp?'info-gr':'info-red'}">Holgura complementaria μ·g(x*) = ${(mu*gOpt).toFixed(6)} ${comp?'≈ 0 ✓':'⚠'}</div>`;
+
+  document.getElementById('o_results').classList.remove('hidden');
+  destroyChart('o');
+  renderOneChart(func,con,type,x1,x2,history);
+}
+
+function renderOneChart(func,con,type,xOpt,yOpt,history){
+  const m=3, cx=xOpt||0, cy=yOpt||0;
+  const x1r=[cx-m,cx+m], x2r=[cy-m,cy+m];
+  const steps=22;
+  const scatter=[];
+  for(let i=0;i<=steps;i++) for(let j=0;j<=steps;j++){
+    const a=x1r[0]+i*(x1r[1]-x1r[0])/steps, b=x2r[0]+j*(x2r[1]-x2r[0])/steps;
+    const v=safeEval(func,a,b); scatter.push({x:a,y:b,v});
+  }
+  const vmin=Math.min(...scatter.map(s=>s.v).filter(isFinite));
+  const vmax=Math.max(...scatter.map(s=>s.v).filter(isFinite));
+  const rng=vmax-vmin||1;
+
+  // Constraint boundary
+  const conLine=[];
+  for(let i=0;i<=60;i++){
+    const a=x1r[0]+i*(x1r[1]-x1r[0])/60;
+    // Find x2 s.t. g=0 numerically
+    for(let jj=0;jj<=60;jj++){
+      const b=x2r[0]+jj*(x2r[1]-x2r[0])/60, bprev=x2r[0]+(jj-1)*(x2r[1]-x2r[0])/60;
+      const gv=safeEval(con,a,b), gprev=jj>0?safeEval(con,a,bprev):gv;
+      if(jj>0&&gv*gprev<=0){ conLine.push({x:a,y:(b+bprev)/2}); break; }
+    }
+  }
+
+  const path=history.slice(-40).map(r=>({x:r.x1,y:r.x2}));
+  const ctx=document.getElementById('o_chart').getContext('2d');
+  charts['o']=new Chart(ctx,{
+    data:{datasets:[
+      { type:'scatter',label:'f(x₁,x₂)',data:scatter.map(s=>({x:s.x,y:s.y})),
+        backgroundColor:scatter.map(s=>{ const v=(s.v-vmin)/rng; return `rgba(${Math.round(255*v)},${Math.round(107*(1-v))},${Math.round(251*(1-v))},0.35)`; }),
+        pointRadius:5,borderWidth:0 },
+      { type:'scatter',label:'Frontera g=0',data:conLine,
+        backgroundColor:'rgba(0,229,255,0.8)',pointRadius:3,borderColor:'rgba(0,229,255,0.9)',borderWidth:1 },
+      { type:'line',label:'Trayectoria',data:path,borderColor:'rgba(224,64,251,0.6)',
+        borderWidth:1.5,pointRadius:2,fill:false,tension:.3 },
+      { type:'scatter',label:'x* óptimo',data:[{x:xOpt,y:yOpt}],
+        backgroundColor:'#FF6B00',borderColor:'#FF6B00',pointRadius:10,pointStyle:'crossRot',borderWidth:3 }
+    ]},
+    options:{ responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:'rgba(220,210,235,.7)',font:{size:11,family:'VT323'},boxWidth:12}}},
+      scales:{
+        x:{type:'linear',min:x1r[0],max:x1r[1],ticks:{color:'rgba(224,64,251,.45)',font:{size:10,family:'VT323'}},grid:{color:'rgba(224,64,251,.06)'},title:{display:true,text:'x₁',color:'rgba(224,64,251,.5)'}},
+        y:{min:x2r[0],max:x2r[1],ticks:{color:'rgba(224,64,251,.45)',font:{size:10,family:'VT323'}},grid:{color:'rgba(224,64,251,.06)'},title:{display:true,text:'x₂',color:'rgba(224,64,251,.5)'}}
+      }
+    }
+  });
+}
+
+function resetO(){ clearLog('o_log'); document.getElementById('o_results').classList.add('hidden'); prog('o_prog',0,'ESPERANDO...'); }
+
+/* ══════════════════════════════════════════════════
+   MODE 3 — MULTI CONSTRAINTS
+══════════════════════════════════════════════════ */
+let mCons=[{expr:'x1+x2-5',type:'leq'},{expr:'x1-3',type:'leq'}];
+
+const M_EXAMPLES=[
+  { func:'x1*x1+x2*x2-4*x1-6*x2', cons:[{expr:'x1+x2-5',type:'leq'},{expr:'x1-3',type:'leq'}], x1:0,x2:0 },
+  { func:'(x1-2)*(x1-2)+(x2-3)*(x2-3)', cons:[{expr:'x1+x2-4',type:'eq'},{expr:'x1-x2',type:'leq'}], x1:3,x2:1 },
+  { func:'x1*x1+2*x2*x2-2*x1-4*x2', cons:[{expr:'x1+x2-3',type:'leq'},{expr:'-x1',type:'leq'},{expr:'-x2',type:'leq'}], x1:0.5,x2:0.5 }
+];
+
+function renderMCons(){
+  const el=document.getElementById('m_con_list'); el.innerHTML='';
+  mCons.forEach((c,i)=>{
+    const cols=`grid-template-columns:1fr auto 40px`;
+    el.innerHTML+=`<div class="con-row" data-n="g${i+1}" style="${cols}">
+      <input class="mini-in" value="${c.expr}" oninput="mCons[${i}].expr=this.value" placeholder="ej: x1+x2-5">
+      <select class="mini-select" onchange="mCons[${i}].type=this.value">
+        <option value="leq" ${c.type==='leq'?'selected':''}>≤ 0</option>
+        <option value="eq"  ${c.type==='eq' ?'selected':''}>=  0</option>
+      </select>
+      <button onclick="delMCon(${i})" style="background:transparent;border:none;color:var(--pink);cursor:pointer;font-size:16px">✕</button>
+    </div>`;
+  });
+}
+function addMCon(){ mCons.push({expr:'',type:'leq'}); renderMCons(); }
+function delMCon(i){ mCons.splice(i,1); renderMCons(); }
+function clearMCon(){ mCons=[]; renderMCons(); }
+function loadM(i){ const e=M_EXAMPLES[i]; document.getElementById('m_func').value=e.func; document.getElementById('m_x1_0').value=e.x1; document.getElementById('m_x2_0').value=e.x2; mCons=e.cons.map(c=>({...c})); renderMCons(); }
+
+async function solveMulti(){
+  const func=document.getElementById('m_func').value.trim();
+  let x1=+document.getElementById('m_x1_0').value;
+  let x2=+document.getElementById('m_x2_0').value;
+  const lr=+document.getElementById('m_lr').value;
+  const maxIter=+document.getElementById('m_maxiter').value;
+  const tol=1e-7, penalty=2000;
+
+  clearLog('m_log');
+  document.getElementById('m_results').classList.add('hidden');
+  document.getElementById('m_loaderWrap').classList.remove('hidden');
+  prog('m_prog',0,'INICIANDO...');
+
+  logLine('m_log','tl-inf',`f = ${func}`);
+  mCons.forEach((c,i)=>logLine('m_log','tl-inf',`g${i+1}(x) ${c.type==='leq'?'≤ 0':'= 0'}: ${c.expr}`));
+  await delay(80);
+
+  // Augmented penalty for all constraints
+  function augF(a,b){
+    let v=safeEval(func,a,b);
+    mCons.forEach(c=>{
+      const gv=safeEval(c.expr,a,b);
+      if(c.type==='eq') v+=penalty*gv*gv;
+      else v+=penalty*Math.max(0,gv)**2;
+    });
+    return v;
+  }
+
+  const history=[];
+  let converged=false;
+  for(let iter=0;iter<maxIter;iter++){
+    const g=[
+      (augF(x1+h,x2)-augF(x1-h,x2))/(2*h),
+      (augF(x1,x2+h)-augF(x1,x2-h))/(2*h)
+    ];
+    const gnorm=Math.sqrt(g[0]*g[0]+g[1]*g[1]);
+    history.push({iter,x1,x2,fval:safeEval(func,x1,x2),gnorm});
+    if(iter%60===0){prog('m_prog',Math.round(iter/maxIter*100),`ITERACIÓN ${iter}`);await delay(3);}
+    if(gnorm<tol){converged=true;break;}
+    x1-=lr*g[0]; x2-=lr*g[1];
+  }
+
+  document.getElementById('m_loaderWrap').classList.add('hidden');
+  prog('m_prog',100,'COMPLETADO ✓');
+
+  const fOpt=safeEval(func,x1,x2);
+  logLine('m_log','tl-ok',`ÓPTIMO: x₁*=${x1.toFixed(6)} x₂*=${x2.toFixed(6)} f*=${fOpt.toFixed(6)}`);
+
+  // Compute KKT multipliers (least squares)
+  const gf=grad(func,x1,x2);
+  const muVals=mCons.map(c=>{
+    const gc=grad(c.expr,x1,x2);
+    const denom=gc[0]*gc[0]+gc[1]*gc[1];
+    if(denom<1e-12) return 0;
+    return -(gf[0]*gc[0]+gf[1]*gc[1])/denom;
+  });
+
+  // Status badge
+  const allOk=mCons.every((c,i)=>{
+    const gv=safeEval(c.expr,x1,x2);
+    return (c.type==='leq'?gv<=1e-4:Math.abs(gv)<1e-4) && (c.type==='eq'||muVals[i]>=-1e-3);
+  });
+  document.getElementById('m_status_badge').innerHTML=`<span class="badge ${allOk?'b-gr':'b-or'}">${allOk?'✓ KKT SATISFECHO':'⚠ VERIFICAR RESTRICCIONES'}</span>`;
+
+  // Metrics
+  let mHTML=metricHTML(fOpt.toFixed(5),'f*')+metricHTML(x1.toFixed(5),'x₁*','var(--orange)')+metricHTML(x2.toFixed(5),'x₂*','var(--orange)')+metricHTML(history.length,'ITERACIONES');
+  muVals.forEach((mu,i)=>mHTML+=metricHTML(mu.toFixed(4),`μ${i+1}* KKT`));
+  document.getElementById('m_metrics').innerHTML=mHTML;
+
+  // KKT check per constraint
+  let kktHTML='';
+  mCons.forEach((c,i)=>{
+    const gv=safeEval(c.expr,x1,x2), mu=muVals[i];
+    const active=Math.abs(gv)<1e-3;
+    const feasible=c.type==='leq'?gv<=1e-4:Math.abs(gv)<1e-3;
+    const muOk=c.type==='eq'||mu>=-1e-3;
+    const comp=c.type==='eq'||Math.abs(mu*gv)<1e-3;
+    kktHTML+=`
+      <div class="info ${feasible?'info-cy':'info-red'}">
+        g${i+1}(x*) = ${gv.toFixed(6)} → ${c.type==='leq'?'≤ 0':' = 0'} ${feasible?'✓':'✗ VIOLADA'}
+        &nbsp;|&nbsp; Restricción ${active?'ACTIVA':'INACTIVA'}
+      </div>
+      <div class="info ${muOk?'info-gr':'info-red'}">μ${i+1}* = ${mu.toFixed(5)} ${muOk?'≥ 0 ✓':'< 0 ✗'} &nbsp;|&nbsp; μ·g = ${(mu*gv).toFixed(6)} ${comp?'≈ 0 ✓':'⚠'}</div>`;
+  });
+  document.getElementById('m_kkt_check').innerHTML=kktHTML;
+
+  // Iter table (last 10)
+  const last10=history.slice(-10);
+  let tbl=`<thead><tr><th>ITER</th><th>x₁</th><th>x₂</th><th>f(x)</th><th>|∇f_aug|</th></tr></thead><tbody>`;
+  last10.forEach((r,i)=>{
+    tbl+=`<tr><td ${i===last10.length-1?'class="hi-gr"':''}>${r.iter}</td><td class="hi-or">${r.x1.toFixed(5)}</td><td class="hi-or">${r.x2.toFixed(5)}</td><td>${r.fval.toFixed(5)}</td><td class="${r.gnorm<1e-4?'hi-gr':''}">${r.gnorm.toExponential(3)}</td></tr>`;
+  });
+  tbl+='</tbody>';
+  document.getElementById('m_iter_table').innerHTML=tbl;
+
+  document.getElementById('m_results').classList.remove('hidden');
+  destroyChart('m');
+  renderMultiChart(func,mCons,x1,x2,history);
+}
+
+function renderMultiChart(func,cons,xOpt,yOpt,history){
+  const m=3.5, cx=xOpt||0, cy=yOpt||0;
+  const x1r=[cx-m,cx+m], x2r=[cy-m,cy+m];
+  const steps=20;
+  const scatter=[];
+  for(let i=0;i<=steps;i++) for(let j=0;j<=steps;j++){
+    const a=x1r[0]+i*(x1r[1]-x1r[0])/steps, b=x2r[0]+j*(x2r[1]-x2r[0])/steps;
+    // Check feasibility
+    let feasible=true;
+    cons.forEach(c=>{ const gv=safeEval(c.expr,a,b); if(c.type==='leq'&&gv>1e-3)feasible=false; if(c.type==='eq'&&Math.abs(gv)>0.3)feasible=false; });
+    scatter.push({x:a,y:b,v:safeEval(func,a,b),feasible});
+  }
+  const feasVals=scatter.filter(s=>s.feasible&&isFinite(s.v)).map(s=>s.v);
+  const vmin=Math.min(...feasVals), vmax=Math.max(...feasVals), rng=vmax-vmin||1;
+
+  const path=history.slice(-50).map(r=>({x:r.x1,y:r.x2}));
+  const ctx=document.getElementById('m_chart').getContext('2d');
+  charts['m']=new Chart(ctx,{
+    data:{datasets:[
+      { type:'scatter',label:'Región factible',
+        data:scatter.filter(s=>s.feasible).map(s=>({x:s.x,y:s.y})),
+        backgroundColor:scatter.filter(s=>s.feasible).map(s=>{ const v=(s.v-vmin)/rng; return `rgba(${Math.round(255*v)},${Math.round(107*(1-v))},0,0.45)`; }),
+        pointRadius:6,borderWidth:0 },
+      { type:'scatter',label:'Región infactible',
+        data:scatter.filter(s=>!s.feasible).map(s=>({x:s.x,y:s.y})),
+        backgroundColor:'rgba(255,59,48,0.1)', pointRadius:5, borderWidth:0 },
+      { type:'line',label:'Trayectoria GD',data:path,borderColor:'rgba(224,64,251,0.65)',
+        borderWidth:1.5,pointRadius:2,fill:false,tension:.3 },
+      { type:'scatter',label:'x* óptimo',data:[{x:xOpt,y:yOpt}],
+        backgroundColor:'#FF6B00',borderColor:'#FF6B00',pointRadius:11,pointStyle:'crossRot',borderWidth:3 }
+    ]},
+    options:{ responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:'rgba(220,210,235,.7)',font:{size:11,family:'VT323'},boxWidth:12}}},
+      scales:{
+        x:{type:'linear',min:x1r[0],max:x1r[1],ticks:{color:'rgba(224,64,251,.45)',font:{size:10,family:'VT323'}},grid:{color:'rgba(224,64,251,.06)'},title:{display:true,text:'x₁',color:'rgba(224,64,251,.5)'}},
+        y:{min:x2r[0],max:x2r[1],ticks:{color:'rgba(224,64,251,.45)',font:{size:10,family:'VT323'}},grid:{color:'rgba(224,64,251,.06)'},title:{display:true,text:'x₂',color:'rgba(224,64,251,.5)'}}
+      }
+    }
+  });
+}
+
+function resetM(){ clearLog('m_log'); document.getElementById('m_results').classList.add('hidden'); prog('m_prog',0,'ESPERANDO...'); }
+
+/* ══════════════════════════════════════════════════
+   INIT
+══════════════════════════════════════════════════ */
+window.onload=()=>{ renderMCons(); };
+</script>
+</body>
+</html>
